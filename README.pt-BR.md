@@ -1,0 +1,57 @@
+# Taizo — Shin Megami Tensei II (PS1) nativo no PC
+
+*Read in English: [README.md](README.md)*
+
+Port de PC do *Shin Megami Tensei II* de PlayStation (Japão, Rev 1, SLPM-86924) por **recompilação estática**: o
+código MIPS do jogo vira C e é compilado como programa nativo do Windows sobre o
+[PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp). Feito sobre a mesma base do Kongo, o nosso port do
+*Shin Megami Tensei* (PS1).
+
+O texto é trocado para **inglês** automaticamente na instalação, com a tradução de fãs
+[v0.2.3 de Roman215](https://github.com/Roman215/smt2-psx-translation) e as **melhorias dela ligadas**: o Compêndio de
+Demônios na Catedral das Sombras, uma seta no mapa que gira conforme o alinhamento e o ○ completando a caixa de texto.
+
+Projeto de fãs **gratuito**, sem relação com Atlus, SEGA ou Sony. **Não inclui nenhum arquivo do jogo**: você usa o
+seu próprio disco. O jogo é recompilado **no seu PC** durante a instalação.
+
+## Requisitos
+
+- Windows 10 ou 11 de 64 bits, placa de vídeo com **DirectX 12**, uns **5 GB** livres e internet durante a instalação.
+- O `.cue`/`.bin` do **seu próprio disco de Shin Megami Tensei II (Japan) (Rev 1)** (222.694.416 bytes) e o patch
+  `SMT2_EN_v0.2.3.xdelta`. A primeira prensagem (Rev 0) não funciona com a tradução e é recusada.
+
+Python, Git, PSXRecomp, a toolchain (clang, CMake, Ninja), AMD FSR, os ícones de botão e, em placas NVIDIA RTX, o
+DLSS: **o instalador confere e baixa** o que faltar; a aba **Instalação** do launcher mostra o que o PC já tem.
+
+## Como instalar
+
+1. Extraia o pacote numa pasta de caminho curto e sem acentos (ex.: `C:\Jogos\SMT2_pc`).
+2. Deixe o `.cue`/`.bin` e o patch `.xdelta` juntos (o patch também pode ficar numa pasta `translation` ou
+   `translation+enhancements` ao lado do disco).
+3. Abra o **`SMT2.exe`** → aba **Instalação** → **Procurar...** → escolha o `.cue` ou o `.bin` → **Instalar**.
+   O disco é conferido (SHA-1) antes de qualquer download; a tradução é aplicada numa **cópia** dele.
+   O registro fica em `build\install.log`. Se algo falhar, rodar de novo continua de onde parou.
+4. Clique em **JOGAR**.
+
+## Gráficos e controles
+
+- Resolução interna de 1x (320×240) até 4K.
+- **60 FPS pelo Frame Generation**: o jogo mantém os 30 FPS originais e o Frame Generation desenha um quadro entre cada
+  dois. **NVIDIA DLSS** (DLAA, preset K forçado, + DLSS Frame Generation 2x, placas RTX) com **NVIDIA Reflex**
+  (Ligado / Ligado + Boost), ou **AMD FSR** AA nativo + FSR Frame Generation nas outras placas.
+- Controles Xbox / PlayStation 4 / PlayStation 5 / Switch; ✕/A ou ○ para confirmar.
+- Ícones de botão por controle (Xbox LB/RB/LT/RT/Y, Switch L/R/ZL/ZR/X, teclas do teclado), redesenhados dos glifos do
+  próprio HUD do jogo e baixados na instalação; no modo automático, seguem o controle conectado.
+
+## Créditos
+
+- *Shin Megami Tensei II* © ATLUS.
+- Tradução inglesa e melhorias: Roman215 (MIT).
+- Base: [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp) (PolyForm Noncommercial).
+- NVIDIA DLSS (Streamline) e AMD FidelityFX: baixados dos sites oficiais durante a instalação.
+
+## Para desenvolvedores
+
+Regras do projeto: [CONTRIBUTING.md](CONTRIBUTING.md). Tarefas: [docs/dev/tasks.md](docs/dev/tasks.md). Mudanças no
+PSXRecomp: [docs/UPSTREAM.md](docs/UPSTREAM.md). Launcher: `bash tools/launcher/build.sh` (MSYS2 UCRT64 em
+`C:\msys64`). Testes: `python -I tests/run_all.py`.

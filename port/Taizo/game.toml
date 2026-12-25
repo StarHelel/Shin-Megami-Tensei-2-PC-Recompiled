@@ -1,0 +1,58 @@
+# Autofilled by tools/new_project_layout/probe_disc.py from your legal dump.
+# Review before shipping. Runtime quirks / overlay seeds still need hand work.
+
+[game]
+name = "Taizo"
+id = "SLPM-86924"
+players = 1
+exe = "disc/SLPM_869.24"
+disc = "../../disc/smt2_en.cue"
+load_address = "0x80010000"
+entry_pc = "0x800A7AF0"
+text_size = "0x001EE000"
+stack_base = "0x801FFFF0"
+
+# Digests are for data Track 01 (first BINARY FILE / TRACK 01).
+[prepare_disc]
+out_dir = "disc"
+bin_name = "smt2_en.bin"
+cue_name = "smt2_en.cue"
+boot_exe = "SLPM_869.24"
+known_sizes = [222694416]
+known_md5 = [
+  "95a7c217bd1532d9cbc9e20f338d6e3d",
+]
+known_sha1 = [
+  "03f47e1edba21dbf5c6e1a4c816540fe4d55c63c",
+]
+known_crc32 = [
+  "0071a7b9",
+]
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "Shin Megami Tensei II"
+memcard_dir = "saves"
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
+
+[controller]
+default_mode = "digital"
+# [TAIZO] T030 (from Kongo): the game is digital, so the left stick is folded onto the D-pad; the framework's 10%
+# made a light touch step menu selections. ~50% needs a deliberate push. The launcher can change it
+# (settings.toml [controller] p1_deadzone).
+deadzone = 16384
+
+# Online mount gate: digests + track count + optional TOC fingerprint
+# (see docs/NETPLAY.md).
+[netplay]
+require_cue = true
+required_tracks = 1
+required_disc_fp = "c84054c7bf7838408daf7a4b53189eae8cccb133df65b0bb6575d47cefb05a4c"

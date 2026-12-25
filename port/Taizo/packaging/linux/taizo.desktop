@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Taizo
+Exec=Taizo
+Icon=taizo
+Categories=Game;
+Terminal=false

@@ -1,0 +1,103 @@
+{
+  "_comment": "Everything the installer may download (tools/install_run.ps1). Only these URLs are ever fetched. Pinned versions. 'sha256': null = recorded on first download in build/download_hashes.txt. Third-party programs are not redistributed by Taizo; 'packs' (the button-icon pack, T031) are the maintainer's own HD packs on Google Drive (Constitution art. I.3). The AI tools that make those packs are in deps_dev.json.",
+  "winget": [
+    {
+      "id": "Git.Git",
+      "check": "git",
+      "why": "baixar o PSXRecomp (e o bash que os scripts dele usam)",
+      "fallback": {
+        "url": "https://github.com/git-for-windows/git/releases/download/v2.47.1.windows.2/Git-2.47.1.2-64-bit.exe",
+        "args": "/VERYSILENT /NORESTART /CURRENTUSER"
+      }
+    },
+    {
+      "id": "Python.Python.3.12",
+      "check": "python",
+      "why": "ferramentas do disco (patch da tradução) e do PSXRecomp",
+      "fallback": {
+        "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe",
+        "args": "/quiet InstallAllUsers=0 PrependPath=1 Include_launcher=0"
+      }
+    }
+  ],
+  "git": [
+    {
+      "name": "PSXRecomp",
+      "url": "https://github.com/RetroPortingToolKit/psxrecomp.git",
+      "commit": "c6d850a17e7e6365840cdf50a30df12861cb8d24",
+      "dir": "third_party/psxrecomp",
+      "license": "PolyForm Noncommercial 1.0.0 + PERMISSIONS.md"
+    }
+  ],
+  "toolchain": {
+    "name": "cmake-clang-v1 (RetroPorting-Toolchains)",
+    "how": "psxrecomp_cli.py ensure-toolchain",
+    "why": "clang, CMake e Ninja usados para compilar o jogo"
+  },
+  "packs": [
+    {
+      "id": "buttons",
+      "name": "Ícones de botão (Xbox, Switch, teclado)",
+      "url": "https://drive.usercontent.google.com/download?id=1tfBps5PjkvMl30aqJhiIwBziBJgpO2Ku&export=download&confirm=t",
+      "size": 2691662,
+      "sha256": "38441587D10D0C805D9A3AFCDF8B4C5CC342CE4A13FEA6E46E060103373B14B0",
+      "files": 312,
+      "zip_root": "buttons",
+      "dir": "textures/buttons",
+      "why": "ícones de botão por controle, redesenhados das folhas de HUD do jogo (tools/textures/button_icons.py)"
+    }
+  ],
+  "files": [
+    {
+      "name": "NVIDIA Streamline SDK (DLSS)",
+      "url": "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip",
+      "sha256": null,
+      "unzip": "third_party/streamline",
+      "license": "NVIDIA RTX SDKs license",
+      "required": false,
+      "when": "rtx",
+      "local": "C:\\DLSS",
+      "copy": {
+        "from": "bin/x64",
+        "to": "port/Taizo/build-release",
+        "files": [
+          "sl.interposer.dll",
+          "sl.common.dll",
+          "sl.dlss.dll",
+          "sl.dlss_g.dll",
+          "sl.reflex.dll",
+          "sl.pcl.dll",
+          "nvngx_dlss.dll",
+          "nvngx_dlssg.dll"
+        ]
+      }
+    },
+    {
+      "name": "AMD FidelityFX SDK 2.4.0 (FSR 4, FSR Frame Generation)",
+      "when": "fsr",
+      "local": "C:\\FidelityFX-SDK-2.4.0",
+      "url": "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/raw/v2.4.0/Kits/FidelityFX/signedbin",
+      "license": "AMD FidelityFX SDK license (signed DLLs, binary redistribution allowed)",
+      "required": false,
+      "why": "AMD FSR 4 (AA nativo) e FSR Frame Generation no DirectX 12, em qualquer placa (T072)",
+      "copy": {
+        "from": "Kits/FidelityFX/signedbin",
+        "to": "port/Taizo/build-release",
+        "files": [
+          {
+            "name": "amd_fidelityfx_loader_dx12.dll",
+            "sha256": "E2191D3C0828BE45EB8AFFD4E3EC0378F2293ADC345B772A7170EDCF3B021ECB"
+          },
+          {
+            "name": "amd_fidelityfx_upscaler_dx12.dll",
+            "sha256": "AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE"
+          },
+          {
+            "name": "amd_fidelityfx_framegeneration_dx12.dll",
+            "sha256": "E6843252F58B0341A0D80F6A20BC0D840643EE95BC48C22CAC08745344577BB6"
+          }
+        ]
+      }
+    }
+  ]
+}

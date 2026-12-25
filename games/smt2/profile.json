@@ -1,0 +1,43 @@
+{
+  "_comment": "Identity of the only accepted disc and of the English fan patch. Hashes, sizes and addresses only (Constitution art. I.4).",
+  "name": "Shin Megami Tensei II (PlayStation)",
+  "serial": "SLPM-86924",
+  "region": "NTSC-J",
+  "disc": {
+    "tracks": 1,
+    "mode": "MODE2/2352",
+    "bin_size": 222694416,
+    "bin_sha1": "d3221e1b474ce30899f5e74a0dd154c897e053e9",
+    "bin_sha256": "c86fed4d6cefd676fe9c707f099f3fcc97c64b0ee1220ac5b3a47f1a6e2f1235",
+    "redump_bin_name": "Shin Megami Tensei II (Japan) (Rev 1).bin",
+    "known_wrong": [
+      { "bin_size": 222732048, "bin_sha1": "c03e4af5668cbcebb8dc5f6a0d655c92d21feb0d",
+        "why": "Shin Megami Tensei II (Japan), first pressing (Rev 0): the English patch is made for Rev 1 only" }
+    ]
+  },
+  "boot_exe": {
+    "path": "SLPM_869.24",
+    "size": 2025472,
+    "sha1_jp": "c8b2e32d9785cc05390328eb1709e5a75e13615d",
+    "sha1_en": "bfafbbadeb44e4b30d6cc3f0d6433be1cea9afb7",
+    "load_address": "0x80010000",
+    "entry_pc": "0x800A7AF0",
+    "text_size": "0x001EE000",
+    "stack": "0x801FFF00"
+  },
+  "translation": {
+    "name": "Shin Megami Tensei II (PSX) English Translation v0.2.3 (default build: English movies + gameplay enhancements)",
+    "authors": "Roman215 (github.com/Roman215/smt2-psx-translation, MIT)",
+    "file": "SMT2_EN_v0.2.3.xdelta",
+    "patch_sha1": "2e2f433cb97359b72f7bf374fce05e7e20ab67fc",
+    "patched_bin_sha1": "03f47e1edba21dbf5c6e1a4c816540fe4d55c63c",
+    "patched_bin_sha256": "5532122cb303429e4ca59c538e155e9740831cf09b7c26fa1e1c64f6700c0934",
+    "enhancements": [
+      "Demon Compendium at the Cathedral of Shadows (records recruited/fused demons, summon for level x level x 20 Macca)",
+      "Alignment-driven rotation of the 2D overhead map marker",
+      "Circle while text is typing fills the current text box (all builds)"
+    ],
+    "notes": "The enhancements are part of the default patch: applying SMT2_EN_v0.2.3.xdelta turns them on. The Compendium reuses the high bit of a saved per-demon counter (saves stay the same size)."
+  },
+  "files_on_disc": ["SYSTEM.CNF", "SLPM_869.24", "ZZZZZZZZ.ZZZ", "BIN/*.BIN (2DMAP, 3DMAP, CASINO0-7, CMDINIT, MOVIE, OMAKE, PACKA, RAG, RDLOGO, TITLE, UNITE)", "BINS/S*.BIN", "STR/*.STR (ATRULS, CHAOS, DRAGON_L/N/S, GAMEOVER, NEUTRAL, OPENING, T1-T3)"]
+}

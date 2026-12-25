@@ -1,0 +1,26 @@
+# Constitution art. I.2: everything derived from the game stays out of git
+/rom/
+/disc/
+/generated/
+/build/
+/cache/
+/textures/
+/save/
+/third_party/
+*.bin
+*.cue
+*.iso
+*.STR
+__pycache__/
+# title project: framework junction and build outputs (the recompiled C is game-derived: art. I.1)
+/port/Taizo/psxrecomp
+/port/Taizo/build-*/
+/port/Taizo/.cache/
+/port/Taizo/saves/
+/port/*.log
+/SMT2.exe
+/taizo.ini
+/port/Taizo/generated/
+/port/Taizo/disc/
+/port/Taizo/.gitmodules
+/*.log
