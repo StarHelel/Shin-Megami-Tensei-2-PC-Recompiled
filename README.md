@@ -65,34 +65,18 @@ All off by default. They take effect the next time the game starts.
 
 ## Replacement battle music (optional)
 
-### Regular battles
+| Battles | Music | Launcher, **Audio** tab |
+|---|---|---|
+| Regular battles | **"Battle Theme (Shin Megami Tensei II) - GaMetal Remix" by GaMetal** ([YouTube](https://www.youtube.com/watch?v=a0TfDzOGcfY), [jonnyatma.com](https://www.jonnyatma.com)) | Battle music |
+| Ghost Q, Sage of Time, Hell Biker, Matador | **"Fiend" by Kenichi Tsuchiya**, from *Shin Megami Tensei III: Nocturne* ([YouTube](https://www.youtube.com/watch?v=N411-lFRIKk), uploaded by Megaten Music) | Fiend music |
+| Alice | **"Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)" by Yaoguai Kai**, music by Kenichi Tsuchiya ([YouTube](https://www.youtube.com/watch?v=e6N6oxS-rZ0)). It starts softly: the beat comes in after about 15 seconds | Alice music |
 
-Regular battles can play **"Battle Theme (Shin Megami Tensei II) - GaMetal Remix" by GaMetal**
-([YouTube](https://www.youtube.com/watch?v=a0TfDzOGcfY), [jonnyatma.com](https://www.jonnyatma.com)) instead of the
-original music. The remix is GaMetal's work and **does not come with Taizo**: without it, the original music plays.
+Each one can go back to *Original* at any time. The installer downloads them; if that fails, the original music plays, and
+installing again retries. These works belong to their authors, not to Taizo.
 
-1. Get the full track from GaMetal (3 min 45 s, uncut), name it `battle_remix` keeping its extension (`.mp3`, `.m4a`,
-   `.webm`, `.opus`, `.ogg`, `.flac` or `.wav`) and put it in a `music` folder next to `SMT2.exe`.
-2. Click **Install**. Already installed? `python -I tools\music\make_music.py` in the Taizo folder is enough.
-3. Launcher, **Audio** tab → **Battle music**: *Remix by GaMetal* or *Original*.
-
-### Fiends
-
-Battles against Ghost Q, Sage of Time, Hell Biker and Matador can play **"Fiend" by Kenichi Tsuchiya, from *Shin Megami
-Tensei III: Nocturne*** ([YouTube](https://www.youtube.com/watch?v=N411-lFRIKk), uploaded by Megaten Music).
-The track © ATLUS **does not come with Taizo**: without it, the original music plays.
-
-The steps are the same as above, with that recording (3 min 25 s, uncut) named `fiend_nocturne`. Launcher, **Audio** tab
-→ **Fiend music**: *Shin Megami Tensei III: Nocturne* or *Original*.
-
-### Alice
-
-The battle against Alice can play **"Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)" by Yaoguai Kai**
-([YouTube](https://www.youtube.com/watch?v=e6N6oxS-rZ0)), a mix of three versions of Kenichi Tsuchiya's theme. It **does
-not come with Taizo**: without it, the original music plays. It starts softly: the beat comes in after about 15 seconds.
-
-Same steps, with the full track (4 min 44 s, uncut) named `alice_triple_mix`. Launcher, **Audio** tab → **Alice music**:
-*Triple Mix by Yaoguai Kai* or *Original*.
+To use your own copy, put the full, uncut track in a `music` folder next to `SMT2.exe`, named `battle_remix`,
+`fiend_nocturne` or `alice_triple_mix` (`.mp3`, `.m4a`, `.webm`, `.opus`, `.ogg`, `.flac` or `.wav`): it comes before the
+download. Then click **Install**, or run `python -I tools\music\make_music.py` in the Taizo folder.
 
 ## Credits
 

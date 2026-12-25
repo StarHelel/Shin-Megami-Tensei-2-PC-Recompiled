@@ -1,5 +1,5 @@
 {
-  "_comment": "Everything the installer may download (tools/install_run.ps1). Only these URLs are ever fetched. Pinned versions. 'sha256': null = recorded on first download in build/download_hashes.txt. Third-party programs are not redistributed by Taizo; 'packs' (the button-icon pack, T031) are the maintainer's own HD packs on Google Drive (Constitution art. I.3). The AI tools that make those packs are in deps_dev.json.",
+  "_comment": "Everything the installer may download (tools/install_run.ps1). Only these URLs are ever fetched. Pinned versions. 'sha256': null = recorded on first download in build/download_hashes.txt. Third-party programs are not redistributed by Taizo; 'packs' are on the maintainer's Google Drive: the button icons (T031, the maintainer's own, Constitution art. I.3) and the battle music (T071, T080, T081, by third parties, credited in the pack, the launcher and the READMEs). The AI tools that make those packs are in deps_dev.json.",
   "winget": [
     {
       "id": "Git.Git",
@@ -45,12 +45,23 @@
       "zip_root": "buttons",
       "dir": "textures/buttons",
       "why": "ícones de botão por controle, redesenhados das folhas de HUD do jogo (tools/textures/button_icons.py)"
+    },
+    {
+      "id": "music",
+      "name": "Músicas de batalha (GaMetal, Nocturne, Yaoguai Kai)",
+      "url": "https://drive.usercontent.google.com/download?id=1XM1PE_wHHZb6NCeT43A-7IsTLDwM7_M1&export=download&confirm=t",
+      "size": 11320754,
+      "sha256": "CD4530BE480F6FB298A5D6E5055B9B5D3BA20EF01F4177B7AC92DE04A45D4A66",
+      "files": 4,
+      "zip_root": "music",
+      "dir": "music/pack",
+      "why": "músicas de batalha opcionais (T071, T080, T081), de terceiros: créditos em CREDITS.txt, no launcher e nos READMEs"
     }
   ],
   "files": [
     { "name": "FFmpeg 7.1 essentials (gyan.dev)", "when": "music", "url": "https://github.com/GyanD/codexffmpeg/releases/download/7.1/ffmpeg-7.1-essentials_build.zip",
       "sha256": null, "unzip": "third_party/ffmpeg", "license": "GPL-3.0 (build); used as a separate program, not linked or redistributed", "required": false,
-      "why": "converter o remix da música de batalha (tools/music); só se o usuário pôs a música e não tem FFmpeg" },
+      "why": "converter as músicas de batalha (tools/music); só se o usuário não tem FFmpeg" },
     {
       "name": "NVIDIA Streamline SDK (DLSS)",
       "url": "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip",

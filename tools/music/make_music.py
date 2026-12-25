@@ -8,7 +8,8 @@
   alice_triple_mix  "Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)" by Yaoguai Kai
                   https://www.youtube.com/watch?v=e6N6oxS-rZ0 (music: Kenichi Tsuchiya)
 
-Source: music/<name>.<mp3|m4a|webm|opus|ogg|flac|wav>. The loop points are times in the track, so any faithful copy of
+Source: music/<name>.<mp3|m4a|webm|opus|ogg|flac|wav> (the user's own file), else the one in music/pack (the installer's
+download, deps.json "packs"). The loop points are times in the track, so any faithful copy of
 it works (another encode only moves both points by the same few ms of encoder delay, which keeps the loop seamless).
 A file whose length is not the track's is skipped with a warning: the install goes on and the game keeps its own music.
 Output: <exe dir>/music/<name>.tbgm = header "TBGM", rate, frames, loop start, loop end (u32 LE each), then stereo S16
@@ -62,7 +63,8 @@ def find_ffmpeg(root):
 
 def build(root, out_dir, t):
     name = t["name"]
-    src = next((p for p in (os.path.join(root, "music", name + e) for e in EXTS) if os.path.isfile(p)), None)
+    src = next((p for d in ("music", os.path.join("music", "pack")) for e in EXTS
+                if os.path.isfile(p := os.path.join(root, d, name + e))), None)
     if not src:
         print(f"pulado: music\\{name}.mp3 não existe (o jogo usa {t['kept']})")
         return

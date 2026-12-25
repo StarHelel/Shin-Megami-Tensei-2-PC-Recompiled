@@ -134,6 +134,7 @@ static const char *const k_tr[][3] = {
      "Combates comunes. Remix: \"Battle Theme (Shin Megami Tensei II) - GaMetal Remix\", de GaMetal "
      "(youtube.com/watch?v=a0TfDzOGcfY). Música original: Tsukasa Masuko."},
     {"Remix da música de batalha", "Battle music remix", "Remix de la música de batalla"},
+    {"Falta: use Reparar / atualizar na aba Instalação (toca a original)", "Missing: use Repair / update in the Install tab (original plays)", "Falta: usa Reparar / actualizar en la pestaña Instalación (suena la original)"},
     {"Música dos fiends", "Fiend music", "Música de los fiends"},
     {"Música da Alice", "Alice music", "Música de Alice"},
     {"Triple Mix de Yaoguai Kai", "Triple Mix by Yaoguai Kai", "Triple Mix de Yaoguai Kai"},
@@ -143,15 +144,12 @@ static const char *const k_tr[][3] = {
      "If... and IMAGINE themes by Kenichi Tsuchiya. Original music: Tsukasa Masuko.",
      "Alice. \"Alice's Theme (Triple Mix)\", de Yaoguai Kai (youtube.com/watch?v=e6N6oxS-rZ0), con temas de Shin Megami Tensei "
      "If... e IMAGINE, de Kenichi Tsuchiya. Música original: Tsukasa Masuko."},
-    {"Falta music\\alice_triple_mix.mp3 (toca a original)", "Missing music\\alice_triple_mix.mp3 (original plays)", "Falta music\\alice_triple_mix.mp3 (suena la original)"},
     {"Ghost Q, Sage of Time, Hell Biker e Matador. \"Fiend\", de Kenichi Tsuchiya, do jogo "
      "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=N411-lFRIKk). Música original: Tsukasa Masuko.",
      "Ghost Q, Sage of Time, Hell Biker and Matador. \"Fiend\" by Kenichi Tsuchiya, from "
      "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=N411-lFRIKk). Original music: Tsukasa Masuko.",
      "Ghost Q, Sage of Time, Hell Biker y Matador. \"Fiend\", de Kenichi Tsuchiya, del juego "
      "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=N411-lFRIKk). Música original: Tsukasa Masuko."},
-    {"Falta music\\fiend_nocturne.mp3 (toca a original)", "Missing music\\fiend_nocturne.mp3 (original plays)", "Falta music\\fiend_nocturne.mp3 (suena la original)"},
-    {"Falta music\\battle_remix.mp3 (toca a original)", "Missing music\\battle_remix.mp3 (original plays)", "Falta music\\battle_remix.mp3 (suena la original)"},
     {"Ícones de botão", "Button icons", "Iconos de botón"},
     {"Conferindo o disco", "Checking the disc", "Comprobando el disco"},
     {"Ferramentas (Python, Git)", "Tools (Python, Git)", "Herramientas (Python, Git)"},
@@ -502,12 +500,9 @@ static void refresh_checks() {
     g_checks.push_back({"DLSS (NVIDIA RTX)", have_dlss_files(), g_rtx ? "Falta: será baixado" : "Não se aplica (sem placa RTX)"});
     g_checks.push_back({"AMD FSR (FidelityFX)", have_fsr_files(), "Falta: será baixado"});
     g_checks.push_back({"Ícones de botão (Xbox, Switch, teclado)", exists(path("textures\\buttons\\taizo_pack.sha256")), "Falta: será baixado"});
-    g_checks.push_back({"Remix da música de batalha", exists(path("port\\Taizo\\build-release\\music\\battle_remix.tbgm")),
-                        exists(path("music\\battle_remix.mp3")) ? "Falta: será feito na instalação" : "Falta music\\battle_remix.mp3 (toca a original)"});
-    g_checks.push_back({"Música dos fiends", exists(path("port\\Taizo\\build-release\\music\\fiend_nocturne.tbgm")),
-                        exists(path("music\\fiend_nocturne.mp3")) ? "Falta: será feito na instalação" : "Falta music\\fiend_nocturne.mp3 (toca a original)"});
-    g_checks.push_back({"Música da Alice", exists(path("port\\Taizo\\build-release\\music\\alice_triple_mix.tbgm")),
-                        exists(path("music\\alice_triple_mix.mp3")) ? "Falta: será feito na instalação" : "Falta music\\alice_triple_mix.mp3 (toca a original)"});
+    g_checks.push_back({"Remix da música de batalha", exists(path("port\\Taizo\\build-release\\music\\battle_remix.tbgm")), "Falta: será baixado"});
+    g_checks.push_back({"Música dos fiends", exists(path("port\\Taizo\\build-release\\music\\fiend_nocturne.tbgm")), "Falta: será baixado"});
+    g_checks.push_back({"Música da Alice", exists(path("port\\Taizo\\build-release\\music\\alice_triple_mix.tbgm")), "Falta: será baixado"});
 }
 
 // ---------------------------------------------------------------- the install run (tools\install_run.ps1)
@@ -859,7 +854,7 @@ static void tab_controls() {
     SDL_free(ids);
 }
 // Original or replacement music, with its credits under the choice (taizo_bgm.c)
-static void music_choice(const char *label, int *v, const char *name, const char *file, const char *missing, const char *credits) {
+static void music_choice(const char *label, int *v, const char *name, const char *file, const char *credits) {
     const bool have = exists(path((std::string("port\\Taizo\\build-release\\music\\") + file).c_str()));
     const char *items[] = {"Original", T(name)};
     ImGui::PushItemWidth(380 * g_scale);
@@ -867,7 +862,7 @@ static void music_choice(const char *label, int *v, const char *name, const char
     ImGui::Combo(T(label), v, items, 2);
     ImGui::EndDisabled();
     ImGui::PopItemWidth();
-    if (!have) ImGui::TextDisabled("%s", T(missing));
+    if (!have) ImGui::TextDisabled("%s", T("Falta: use Reparar / atualizar na aba Instalação (toca a original)"));
     ImGui::PushTextWrapPos(0);
     ImGui::TextDisabled("%s", T(credits));
     ImGui::PopTextWrapPos();
@@ -880,15 +875,12 @@ static void tab_audio() {
     g.spu_hq = hq;
     ImGui::PopItemWidth();
     music_choice("Música de batalha", &g.battle_remix, "Remix do GaMetal", "battle_remix.tbgm",
-                 "Falta music\\battle_remix.mp3 (toca a original)",
                  "Combates comuns. Remix: \"Battle Theme (Shin Megami Tensei II) - GaMetal Remix\", de GaMetal "
                  "(youtube.com/watch?v=a0TfDzOGcfY). Música original: Tsukasa Masuko.");
     music_choice("Música dos fiends", &g.fiend_music, "Shin Megami Tensei III: Nocturne", "fiend_nocturne.tbgm",
-                 "Falta music\\fiend_nocturne.mp3 (toca a original)",
                  "Ghost Q, Sage of Time, Hell Biker e Matador. \"Fiend\", de Kenichi Tsuchiya, do jogo "
                  "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=N411-lFRIKk). Música original: Tsukasa Masuko.");
     music_choice("Música da Alice", &g.alice_music, "Triple Mix de Yaoguai Kai", "alice_triple_mix.tbgm",
-                 "Falta music\\alice_triple_mix.mp3 (toca a original)",
                  "Alice. \"Alice's Theme (Triple Mix)\", de Yaoguai Kai (youtube.com/watch?v=e6N6oxS-rZ0), com temas de Shin Megami Tensei "
                  "If... e IMAGINE, de Kenichi Tsuchiya. Música original: Tsukasa Masuko.");
 }
