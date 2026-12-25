@@ -48,6 +48,20 @@ DLSS: **o instalador confere e baixa** o que faltar; a aba **Instalação** do l
 - Ícones de botão por controle (Xbox LB/RB/LT/RT/Y, Switch L/R/ZL/ZR/X, teclas do teclado), redesenhados dos glifos do
   próprio HUD do jogo e baixados na instalação; no modo automático, seguem o controle conectado.
 
+## Cheats (aba Cheats do launcher)
+
+Todos vêm desligados. Valem a partir da próxima vez que o jogo for aberto.
+
+| Cheat | O que faz |
+|---|---|
+| Travar alinhamento | Os pontos de alinhamento ganhos não mudam o alinhamento atual (Law / Neutral / Chaos) |
+| Dinheiro 999.999 | O dinheiro vira 999.999 ao começar ou carregar um jogo; gastar funciona normalmente |
+| Magnetita 9.999 (travada) | A magnetita fica sempre em 9.999 |
+| 5 pontos de atributo por nível | Cada nível do herói e da heroína dá 5 pontos para distribuir, em vez de 1 |
+| Drops de inimigos garantidos | Todo inimigo que tem um item sempre o deixa ao morrer (a mensagem da vitória cita só o último). As lutas do Virtual Space continuam sem dar itens, como no jogo original |
+| Fiends garantidos | Os 30 lugares onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um |
+| XP ganho em batalhas | Multiplica o XP: 3x, 5x, 10x, 16x, 99x, 255x ou 9999x (a EXP continua parando em 1.676.500; a mensagem mostra no máximo 65.535) |
+
 ## Remix da música de batalha (opcional)
 
 Os combates comuns podem tocar **"Battle Theme (Shin Megami Tensei II) - GaMetal Remix", do GaMetal**

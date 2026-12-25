@@ -49,6 +49,20 @@ checks for and downloads** whatever is missing; the launcher's **Install** tab s
 - Button icons per controller (Xbox LB/RB/LT/RT/Y, Switch L/R/ZL/ZR/X, keyboard keys), redrawn from the game's own
   HUD glyphs and downloaded during installation; automatic mode follows the connected controller.
 
+## Cheats (launcher's Cheats tab)
+
+All off by default. They take effect the next time the game starts.
+
+| Cheat | What it does |
+|---|---|
+| Lock alignment | Alignment points you earn don't change your current alignment (Law / Neutral / Chaos) |
+| Money 999,999 | Money becomes 999,999 when you start or load a game; spending works normally |
+| Magnetite 9,999 (locked) | Magnetite stays at 9,999 |
+| 5 attribute points per level | Each level of the hero and the heroine gives 5 points to spend instead of 1 |
+| Guaranteed enemy drops | Every enemy that carries an item always drops it (the victory message names only the last one). Virtual Space battles still give no items, as in the original game |
+| Guaranteed fiends | The 30 places where a fiend can appear (Alice, Ghost Q, Sage of Time, Hell Biker or Matador) always have one |
+| Battle XP | Multiplies the XP you earn: 3x, 5x, 10x, 16x, 99x, 255x or 9999x (EXP still stops at 1,676,500; the message shows at most 65,535) |
+
 ## Battle music remix (optional)
 
 Regular battles can play **"Battle Theme (Shin Megami Tensei II) - GaMetal Remix" by GaMetal**

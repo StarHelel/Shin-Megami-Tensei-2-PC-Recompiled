@@ -23,6 +23,7 @@ public static class W {
   [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r);
   [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref R p);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern uint SendInput(uint n, IN[] i, int size);
   public static void Key(ushort scan, bool ext, bool up) {
@@ -70,7 +71,17 @@ function Test-Map {  # city map on screen: the centre of the window is light (me
     $g.Dispose(); $bmp.Dispose()
     return ($sum / $n) -gt 150
 }
-function Focus { $r = Get-Rect; if ($r) { [W]::SetForegroundWindow($r[4]) | Out-Null } }
+function Focus {  # keys and captures only with the game in front: never type into, or photograph, the user's other windows
+    for ($t = 0; $t -lt 30; $t++) {
+        $r = Get-Rect
+        if ($r) {
+            if ([W]::GetForegroundWindow() -eq $r[4]) { return }
+            [W]::SetForegroundWindow($r[4]) | Out-Null
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    throw 'the game window is not in front (someone is using the PC?): test stopped'
+}
 try {
     $steps = @($Script -split '\s+' | Where-Object { $_ })
     $mark = 0; $jumps = 0

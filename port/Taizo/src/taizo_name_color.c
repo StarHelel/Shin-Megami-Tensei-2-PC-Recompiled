@@ -25,6 +25,7 @@ void psx_write_word(uint32_t addr, uint32_t value);
 void psx_write_half(uint32_t addr, uint16_t value);
 void psx_write_byte(uint32_t addr, uint8_t value);
 const uint16_t *gpu_get_vram(void);
+void taizo_cheats_frame(void);  /* taizo_cheats.c (T073) */
 
 #define HERO_NAME   0x801FC905u  /* record 0 (0x801FC8A8) + 0x5D */
 #define ALIGNMENT   0x801FC8D6u
@@ -84,6 +85,7 @@ static void refresh_old_names(void) {
 /* Just before the frame is drawn: bring the palette entry up to date with an image upload at the head of the list. */
 static int on_draw(CPUState *cpu) {
     if (cpu->gpr[31] != DRAW_OTAG_FRAME_RA) return 0;
+    taizo_cheats_frame();
     const uint16_t *clut = gpu_get_vram() + CLUT_Y * 1024 + CLUT_X;
     uint32_t a = psx_read_half(ALIGNMENT) >> 8;
     uint16_t want = a < 0x70 ? BGR555(11, 16, 31) : a < 0x90 ? clut[TEXT_INDEX] : BGR555(31, 11, 11);

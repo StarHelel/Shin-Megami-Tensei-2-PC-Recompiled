@@ -26,6 +26,34 @@ static const char *const k_tr[][3] = {
     {"Controles", "Controls", "Controles"},
     {"Instalação", "Install", "Instalación"},
     {"Áudio", "Audio", "Audio"},
+    {"Cheats", "Cheats", "Trucos"},
+    {"Travar alinhamento", "Alignment lock", "Bloquear alineamiento"},
+    {"Os pontos de alinhamento ganhos não mudam o alinhamento atual (Law / Neutral / Chaos).",
+     "Alignment points you earn do not change your current alignment (Law / Neutral / Chaos).",
+     "Los puntos de alineamiento ganados no cambian el alineamiento actual (Law / Neutral / Chaos)."},
+    {"Dinheiro 999.999", "Money 999,999", "Dinero 999.999"},
+    {"O dinheiro vira 999.999 ao começar ou carregar um jogo; gastar funciona normalmente.",
+     "Money becomes 999,999 when a game starts or loads; spending works normally.",
+     "El dinero pasa a 999.999 al empezar o cargar una partida; gastar funciona normalmente."},
+    {"Magnetita 9.999 (travada)", "Magnetite 9,999 (locked)", "Magnetita 9.999 (bloqueada)"},
+    {"A magnetita fica sempre em 9.999: não aumenta nem diminui.", "Magnetite stays at 9,999: it never goes up or down.",
+     "La magnetita queda siempre en 9.999: no sube ni baja."},
+    {"XP ganho em batalhas", "Battle EXP gained", "EXP ganada en combates"},
+    {"5 pontos de atributo por nível", "5 attribute points per level", "5 puntos de atributo por nivel"},
+    {"Cada nível do personagem principal e da heroína dá 5 pontos para distribuir nos atributos, em vez de 1.",
+     "Each level of the main character and the heroine gives 5 points to spend on attributes instead of 1.",
+     "Cada nivel del personaje principal y de la heroína da 5 puntos para repartir en los atributos, en vez de 1."},
+    {"Drops de inimigos garantidos", "Guaranteed enemy drops", "Drops de enemigos garantizados"},
+    {"Todo inimigo que tem um item sempre o deixa ao morrer, e a Magic Stone / Jewel também sai sempre.",
+     "Every enemy that carries an item always drops it, and the Magic Stone / Jewel always drops too.",
+     "Todo enemigo que lleva un objeto siempre lo suelta, y la Magic Stone / Jewel también sale siempre."},
+    {"Fiends garantidos", "Guaranteed fiends", "Fiends garantizados"},
+    {"Os 30 lugares do mapa onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um.",
+     "The 30 places on the map where a fiend can appear (Alice, Ghost Q, Sage of Time, Hell Biker or Matador) always have one.",
+     "Los 30 lugares del mapa donde puede aparecer un fiend (Alice, Ghost Q, Sage of Time, Hell Biker o Matador) siempre tienen uno."},
+    {"Normal (1x)", "Normal (1x)", "Normal (1x)"},
+    {"Valem a partir da próxima vez que o jogo for aberto.", "They apply the next time the game is opened.",
+     "Se aplican la próxima vez que se abra el juego."},
     {"Recompilação nativa para PC · configuração", "Native PC recompilation · settings", "Recompilación nativa para PC · configuración"},
     {"Idioma do launcher", "Launcher language", "Idioma del launcher"},
     {"Resolução interna", "Internal resolution", "Resolución interna"},
@@ -233,6 +261,7 @@ static const char *const k_reflex_ini[] = {"off", "on", "boost"};  // NVIDIA Ref
 static const char *const k_tech_ini[] = {"dlss", "fsr"};             // T072: NVIDIA DLSS or AMD FSR
 static const char *const k_fsr_model_ini[] = {"lite", "fsr3"};  // T072: FSR 4 INT8 Lite / FSR 3.1 (an old "int8" reads as lite: black image, taizo_fsr.cpp)
 static const char *const k_tex_ini[] = {"nearest", "bilinear", "stable"};
+static const int k_xp_mult[] = {1, 3, 5, 10, 16, 99, 255, 9999};  // T073
 static const int k_disc_speed[] = {1, 2, 4, 8, 16};  // T078
 static const char *const k_icon_ini[] = {"auto", "xbox", "ps4", "ps5", "switch", "keyboard"};
 static const char *const k_icon_ui[] = {"", "Xbox", "PlayStation 4", "PlayStation 5", "Nintendo Switch", "Teclado"};
@@ -248,6 +277,7 @@ struct Cfg {
     int disc_speed = 3;   // T078: k_disc_speed, faster loading
     int battle_remix = 1; // T071: 0 original battle music, 1 remix
     int fast_card = 1;    // T078: no waiting for the memory card
+    int cheat_align = 0, cheat_macca = 0, cheat_mag = 0, cheat_xp = 0, cheat_points = 0, cheat_drops = 0, cheat_fiends = 0;  // T073 (cheat_xp: index in k_xp_mult)
     std::string disc;
 };
 static Cfg g;
@@ -290,6 +320,10 @@ static void load() {
         num("pgxp", g.pgxp); num("confirm_west", g.confirm_west); num("volume", g.volume); num("spu_hq", g.spu_hq); num("stick_deadzone", g.stick_dz);
         num("fast_card", g.fast_card);
         num("battle_remix", g.battle_remix);
+        num("cheat_alignment_lock", g.cheat_align); num("cheat_macca", g.cheat_macca); num("cheat_magnetite", g.cheat_mag);
+        num("cheat_level_points", g.cheat_points); num("cheat_drops", g.cheat_drops); num("cheat_fiends", g.cheat_fiends);
+        if (!strcmp(k, "cheat_exp_multiplier"))
+            for (int i = 0; i < 8; i++) if (atoi(v) == k_xp_mult[i]) g.cheat_xp = i;
         if (!strcmp(k, "disc_speed"))
             for (int i = 0; i < 5; i++) if (atoi(v) == k_disc_speed[i]) g.disc_speed = i;
         if (!strcmp(k, "disc")) g.disc = v;
@@ -308,6 +342,9 @@ static bool save() {
     if (g.tech >= 0) fprintf(f, "upscaler=%s\n", k_tech_ini[g.tech]);
     fprintf(f, "fsr_model=%s\nfsr_mode=%s\n", k_fsr_model_ini[g.fsr_model], k_fsr_mode_ini[g.fsr_mode]);
     fprintf(f, "disc_speed=%d\nfast_card=%d\nbattle_remix=%d\n", k_disc_speed[g.disc_speed], g.fast_card, g.battle_remix);
+    fprintf(f, "cheat_alignment_lock=%d\ncheat_macca=%d\ncheat_magnetite=%d\ncheat_exp_multiplier=%d\ncheat_level_points=%d\n"
+               "cheat_drops=%d\ncheat_fiends=%d\n",
+            g.cheat_align, g.cheat_macca, g.cheat_mag, k_xp_mult[g.cheat_xp], g.cheat_points, g.cheat_drops, g.cheat_fiends);
     fprintf(f, "texture_filtering=%s\npgxp=%d\nbutton_icons=%s\nconfirm_west=%d\nvolume=%d\nspu_hq=%d\nstick_deadzone=%d\ndisc=%s\n",
             k_tex_ini[g.texfilter], g.pgxp, k_icon_ini[g.icons], g.confirm_west, g.volume, g.spu_hq, g.stick_dz, g.disc.c_str());
     fclose(f);
@@ -645,6 +682,13 @@ static bool launch() {
     SetEnvironmentVariableA("TAIZO_DISC_SPEED", std::to_string(k_disc_speed[g.disc_speed]).c_str());
     SetEnvironmentVariableA("TAIZO_FAST_CARD", g.fast_card ? "on" : "off");
     SetEnvironmentVariableA("TAIZO_BATTLE_MUSIC", g.battle_remix ? "remix" : "original");
+    SetEnvironmentVariableA("TAIZO_CHEAT_ALIGN", g.cheat_align ? "1" : "0");  // T073
+    SetEnvironmentVariableA("TAIZO_CHEAT_MACCA", g.cheat_macca ? "1" : "0");
+    SetEnvironmentVariableA("TAIZO_CHEAT_MAG", g.cheat_mag ? "1" : "0");
+    SetEnvironmentVariableA("TAIZO_CHEAT_POINTS", g.cheat_points ? "1" : "0");
+    SetEnvironmentVariableA("TAIZO_CHEAT_DROPS", g.cheat_drops ? "1" : "0");
+    SetEnvironmentVariableA("TAIZO_CHEAT_FIENDS", g.cheat_fiends ? "1" : "0");
+    SetEnvironmentVariableA("TAIZO_CHEAT_XP", std::to_string(k_xp_mult[g.cheat_xp]).c_str());
     SetEnvironmentVariableA("TAIZO_BUTTON_ICONS", k_icon_ini[g.icons]);
     SetEnvironmentVariableA("TAIZO_CONFIRM_WEST", g.confirm_west ? "1" : "0");
     std::string dir = exe.substr(0, exe.find_last_of('\\'));
@@ -806,6 +850,30 @@ static void tab_audio() {
     ImGui::TextDisabled("%s", T("Combates comuns. Remix: \"Battle Theme (Shin Megami Tensei II) - GaMetal Remix\", de GaMetal "
                                 "(youtube.com/watch?v=a0TfDzOGcfY). Música original: Tsukasa Masuko."));
     ImGui::PopTextWrapPos();
+}
+static void cheat_box(const char *label, int *v, const char *tip) {
+    bool b = *v;
+    ImGui::Checkbox(T(label), &b);
+    *v = b;
+    ImGui::SetItemTooltip("%s", T(tip));
+}
+static void tab_cheats() {  // T073 (taizo_cheats.c)
+    cheat_box("Travar alinhamento", &g.cheat_align,
+              "Os pontos de alinhamento ganhos não mudam o alinhamento atual (Law / Neutral / Chaos).");
+    cheat_box("Dinheiro 999.999", &g.cheat_macca,
+              "O dinheiro vira 999.999 ao começar ou carregar um jogo; gastar funciona normalmente.");
+    cheat_box("Magnetita 9.999 (travada)", &g.cheat_mag, "A magnetita fica sempre em 9.999: não aumenta nem diminui.");
+    cheat_box("5 pontos de atributo por nível", &g.cheat_points,
+              "Cada nível do personagem principal e da heroína dá 5 pontos para distribuir nos atributos, em vez de 1.");
+    cheat_box("Drops de inimigos garantidos", &g.cheat_drops,
+              "Todo inimigo que tem um item sempre o deixa ao morrer, e a Magic Stone / Jewel também sai sempre.");
+    cheat_box("Fiends garantidos", &g.cheat_fiends,
+              "Os 30 lugares do mapa onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um.");
+    ImGui::PushItemWidth(380 * g_scale);
+    const char *xp[8] = {T("Normal (1x)"), "3x", "5x", "10x", "16x", "99x", "255x", "9999x"};
+    ImGui::Combo(T("XP ganho em batalhas"), &g.cheat_xp, xp, 8);
+    ImGui::PopItemWidth();
+    ImGui::TextDisabled("%s", T("Valem a partir da próxima vez que o jogo for aberto."));
 }
 static void tab_install() {
     ImGui::PushTextWrapPos(0);
@@ -977,12 +1045,13 @@ int main(int argc, char **argv) {
         if (ImGui::BeginTabBar("t")) {
             auto sel = [&](int i) -> ImGuiTabItemFlags {
                 if (shot) return shot_tab == i ? ImGuiTabItemFlags_SetSelected : 0;
-                return start_on_install && i == 3 ? ImGuiTabItemFlags_SetSelected : 0;
+                return start_on_install && i == 4 ? ImGuiTabItemFlags_SetSelected : 0;
             };
             if (ImGui::BeginTabItem(T("Gráficos"), NULL, sel(0))) { tab_graphics(); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem(T("Controles"), NULL, sel(1))) { tab_controls(); ImGui::EndTabItem(); }
             if (ImGui::BeginTabItem(T("Áudio"), NULL, sel(2))) { tab_audio(); ImGui::EndTabItem(); }
-            if (ImGui::BeginTabItem(T("Instalação"), NULL, sel(3))) { tab_install(); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(T("Cheats"), NULL, sel(3))) { tab_cheats(); ImGui::EndTabItem(); }
+            if (ImGui::BeginTabItem(T("Instalação"), NULL, sel(4))) { tab_install(); ImGui::EndTabItem(); }
             start_on_install = false;
             ImGui::EndTabBar();
         }

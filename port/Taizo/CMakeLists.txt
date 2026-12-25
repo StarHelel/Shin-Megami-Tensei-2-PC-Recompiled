@@ -63,6 +63,7 @@ psxrecomp_add_game_runtime(psx-runtime
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_bgm.c"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_battle_ui.c"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_name_color.c"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_cheats.c"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_env.c"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_d3d12.cpp"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_fsr.cpp"
