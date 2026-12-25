@@ -115,6 +115,7 @@ Run $python @('-I', "$root\tools\upstream\patch_hd_savestate_texupload.py", "$ro
 Run $python @('-I', "$root\tools\upstream\patch_uwp_desktop_apis.py", "$root\third_party\psxrecomp")
 Run $python @('-I', "$root\tools\upstream\patch_uwp_file_anchors.py", "$root\third_party\psxrecomp")
 Run $python @('-I', "$root\tools\upstream\patch_uwp_perf.py", "$root\third_party\psxrecomp")
+Run $python @('-I', "$root\tools\upstream\patch_fast_card.py", "$root\third_party\psxrecomp")
 # fmt 9.1 (bundled by PSXRecomp) rejects its own format strings as consteval under clang 22: [TAIZO] T011
 $env:CXXFLAGS = '-DFMT_CONSTEVAL='
 

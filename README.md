@@ -37,6 +37,8 @@ checks for and downloads** whatever is missing; the launcher's **Install** tab s
 ## Graphics
 
 - Internal resolution from 1x (320×240) to 4K.
+- **Faster loading and saving**: disc data at up to 16x (8x by default; movies and voices keep their speed) and a memory
+  card without the PS1's wait. Both can be turned off in the launcher.
 - **60 FPS through Frame Generation**: the game keeps its original 30 FPS and Frame Generation draws one frame between
   every two. **NVIDIA DLSS** (DLAA, preset K forced, + DLSS Frame Generation 2x, RTX cards) with **NVIDIA Reflex**
   (On / On + Boost), or **AMD FSR** native AA + FSR Frame Generation on other cards.

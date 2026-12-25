@@ -19,4 +19,5 @@ Próximos passos:
 2. T031 (feito: verificado na ficha de status; pacote no Google Drive, link em tools/deps.json "packs", download testado): despejar as texturas de menus/HUD/diálogo e achar os glifos de botão (L1/R1, △ HELP, ○ ✕ da fonte), depois
    gerar as variantes Xbox/PS/Switch a partir desses pixels e o launcher instala a escolhida em `replacements/`.
 3. T061: rodar `tools/install_run.ps1` de ponta a ponta (de preferência num PC/usuário limpo).
-4. T078: achar o escritor de comandos de CD do SMT2 para os loadings rápidos.
+4. T078 (feito): loadings e memory card rápidos. Para medir: `TAIZO_LOAD_TRACE=<arquivo>`. Salvar no jogo: academia (GYM) de Valhalla,
+   atrás do personagem no savestate do slot 0; copie `port/Taizo/saves` antes de testar gravação.

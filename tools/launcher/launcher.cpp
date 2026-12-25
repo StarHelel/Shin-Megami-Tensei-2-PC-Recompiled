@@ -93,6 +93,10 @@ static const char *const k_tr[][3] = {
     {"Lê os dados do disco mais rápido: trocas de cena, batalhas e a tela de título carregam antes. Filmes e áudio continuam na velocidade original.",
      "Reads game data from the disc faster: scene changes, battles and the title screen load sooner. Movies and audio keep the original speed.",
      "Lee los datos del disco más rápido: cambios de escena, batallas y la pantalla de título cargan antes. Películas y audio mantienen la velocidad original."},
+    {"Memory card rápido (salvar e carregar)", "Fast memory card (save and load)", "Memory card rápida (guardar y cargar)"},
+    {"Salvar, carregar e a checagem do cartão sem a espera do PS1. O som para por um instante enquanto o cartão é lido ou gravado.",
+     "Saving, loading and the card check without the PS1's wait. The sound stops for a moment while the card is read or written.",
+     "Guardar, cargar y la comprobación de la tarjeta sin la espera de la PS1. El sonido se detiene un instante mientras se lee o escribe la tarjeta."},
     {"Ícones de botão", "Button icons", "Iconos de botón"},
     {"Conferindo o disco", "Checking the disc", "Comprobando el disco"},
     {"Ferramentas (Python, Git)", "Tools (Python, Git)", "Herramientas (Python, Git)"},
@@ -219,6 +223,7 @@ static const char *const k_reflex_ini[] = {"off", "on", "boost"};  // NVIDIA Ref
 static const char *const k_tech_ini[] = {"dlss", "fsr"};             // T072: NVIDIA DLSS or AMD FSR
 static const char *const k_fsr_model_ini[] = {"lite", "fsr3"};  // T072: FSR 4 INT8 Lite / FSR 3.1 (an old "int8" reads as lite: black image, taizo_fsr.cpp)
 static const char *const k_tex_ini[] = {"nearest", "bilinear", "stable"};
+static const int k_disc_speed[] = {1, 2, 4, 8, 16};  // T078
 static const char *const k_icon_ini[] = {"auto", "xbox", "ps4", "ps5", "switch", "keyboard"};
 static const char *const k_icon_ui[] = {"", "Xbox", "PlayStation 4", "PlayStation 5", "Nintendo Switch", "Teclado"};
 
@@ -230,6 +235,8 @@ struct Cfg {
     int fsr_model = 0;    // T072: FSR AA on cards that are not AMD (k_fsr_model_ini)
     int fsr_mode = 0;     // T075: native renderer, FSR 3.1 native AA / Quality (k_fsr_mode_ini)
     int icons = 0, confirm_west = 1, volume = 100, spu_hq = 1, stick_dz = 50;  // stick_dz: % of stick travel
+    int disc_speed = 3;   // T078: k_disc_speed, faster loading
+    int fast_card = 1;    // T078: no waiting for the memory card
     std::string disc;
 };
 static Cfg g;
@@ -270,6 +277,9 @@ static void load() {
         pick("button_icons", g.icons, k_icon_ini, 6);
         num("fullscreen", g.fullscreen); num("vsync", g.vsync);
         num("pgxp", g.pgxp); num("confirm_west", g.confirm_west); num("volume", g.volume); num("spu_hq", g.spu_hq); num("stick_deadzone", g.stick_dz);
+        num("fast_card", g.fast_card);
+        if (!strcmp(k, "disc_speed"))
+            for (int i = 0; i < 5; i++) if (atoi(v) == k_disc_speed[i]) g.disc_speed = i;
         if (!strcmp(k, "disc")) g.disc = v;
     }
     fclose(f);
@@ -285,6 +295,7 @@ static bool save() {
     fprintf(f, "present_api=%s\nframe_generation=%d\nreflex=%s\n", k_api_ini[g.api], g.fg, k_reflex_ini[g.reflex]);
     if (g.tech >= 0) fprintf(f, "upscaler=%s\n", k_tech_ini[g.tech]);
     fprintf(f, "fsr_model=%s\nfsr_mode=%s\n", k_fsr_model_ini[g.fsr_model], k_fsr_mode_ini[g.fsr_mode]);
+    fprintf(f, "disc_speed=%d\nfast_card=%d\n", k_disc_speed[g.disc_speed], g.fast_card);
     fprintf(f, "texture_filtering=%s\npgxp=%d\nbutton_icons=%s\nconfirm_west=%d\nvolume=%d\nspu_hq=%d\nstick_deadzone=%d\ndisc=%s\n",
             k_tex_ini[g.texfilter], g.pgxp, k_icon_ini[g.icons], g.confirm_west, g.volume, g.spu_hq, g.stick_dz, g.disc.c_str());
     fclose(f);
@@ -617,6 +628,8 @@ static bool launch() {
     SetEnvironmentVariableA("TAIZO_FSR_MODEL", native ? "fsr3" : k_fsr_model_ini[g.fsr_model]);
     SetEnvironmentVariableA("TAIZO_FSR_MODE", k_fsr_mode_ini[g.fsr_mode]);
     SetEnvironmentVariableA("TAIZO_DLSS_PRESET", "K");
+    SetEnvironmentVariableA("TAIZO_DISC_SPEED", std::to_string(k_disc_speed[g.disc_speed]).c_str());
+    SetEnvironmentVariableA("TAIZO_FAST_CARD", g.fast_card ? "on" : "off");
     SetEnvironmentVariableA("TAIZO_BUTTON_ICONS", k_icon_ini[g.icons]);
     SetEnvironmentVariableA("TAIZO_CONFIRM_WEST", g.confirm_west ? "1" : "0");
     std::string dir = exe.substr(0, exe.find_last_of('\\'));
@@ -719,6 +732,13 @@ static void tab_graphics() {
     static const char *const tf[] = {"Nítida (original)", "Suave (bilinear)", "Estável"};
     combo("Filtragem de texturas", &g.texfilter, tf, 3);
     ImGui::Checkbox(T("Correção de geometria (PGXP)"), &pg);
+    static const char *const ds[] = {"Original (1x)", "2x", "4x", "8x (recomendado)", "16x"};
+    combo("Velocidade do CD (carregamentos)", &g.disc_speed, ds, 5);
+    ImGui::SetItemTooltip("%s", T("Lê os dados do disco mais rápido: trocas de cena, batalhas e a tela de título carregam antes. Filmes e áudio continuam na velocidade original."));
+    bool fc = g.fast_card != 0;
+    ImGui::Checkbox(T("Memory card rápido (salvar e carregar)"), &fc);
+    ImGui::SetItemTooltip("%s", T("Salvar, carregar e a checagem do cartão sem a espera do PS1. O som para por um instante enquanto o cartão é lido ou gravado."));
+    g.fast_card = fc;
     g.fullscreen = fs; g.vsync = vs; g.pgxp = pg;
     ImGui::PopItemWidth();
 }
