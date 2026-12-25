@@ -82,6 +82,12 @@ To use your own copy, put the full, uncut track in a `music` folder next to `SMT
 `fiend_nocturne` or `alice_triple_mix` (`.mp3`, `.m4a`, `.webm`, `.opus`, `.ogg`, `.flac` or `.wav`): it comes before the
 download. Then click **Install**, or run `python -I tools\music\make_music.py` in the Taizo folder.
 
+## Fusion calculator
+
+`SMT2FusionCalculator.exe` (Windows) and `SMT2FusionCalculator.apk` (Android 8.0 or newer, touch layout) list every
+demon fusion, including all three-demon recipes, with the rules taken from the game's own code. They are built from
+your disc, so they are not in the download: see [tools/fusion/README.md](tools/fusion/README.md).
+
 ## Credits
 
 - *Shin Megami Tensei II* © ATLUS.
@@ -93,6 +99,8 @@ download. Then click **Install**, or run `python -I tools\music\make_music.py` i
 - Alice music: **Yaoguai Kai** — ["Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)"](https://www.youtube.com/watch?v=e6N6oxS-rZ0).
   Music composed by Kenichi Tsuchiya. Original music: Tsukasa Masuko.
 - Base: [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp) (PolyForm Noncommercial).
+- Fusion calculator: resistances and skill descriptions from [megaten-fusion-tool](https://github.com/aqiu384/megaten-fusion-tool)
+  by aqiu384 (public domain).
 - NVIDIA DLSS (Streamline) and AMD FidelityFX: downloaded from the official sources during installation.
 
 ## For developers

@@ -23,3 +23,5 @@ Próximos passos:
    atrás do personagem no savestate do slot 0; copie `port/Taizo/saves` antes de testar gravação.
 5. T071 (feito): remix da batalha. A música só começa ao escolher FIGHT ou AUTO no encontro. `TAIZO_WAV=<arquivo>` grava o som final
    (S16 estéreo 44,1 kHz) para conferir o que tocou.
+6. T084 (feito): calculadora de fusão em `tools/fusion/`. `bash tools/fusion/build.sh` gera o `.exe`; `ANDROID_HOME=... bash
+   tools/fusion/android/build.sh` gera o `.apk` (precisa do Pillow no Python).

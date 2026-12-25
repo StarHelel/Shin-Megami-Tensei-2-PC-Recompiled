@@ -22,6 +22,9 @@ __pycache__/
 # third-party battle music (README, "Replacement battle music"): never in git; the installer downloads it
 /music/
 /taizo.ini
+/SMT2FusionCalculator.exe
+/SMT2FusionCalculator.apk
+/SMT2FusionCalculator.apk.idsig
 /port/Taizo/generated/
 /port/Taizo/disc/
 /port/Taizo/.gitmodules
