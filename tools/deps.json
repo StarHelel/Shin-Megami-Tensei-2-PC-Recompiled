@@ -48,6 +48,9 @@
     }
   ],
   "files": [
+    { "name": "FFmpeg 7.1 essentials (gyan.dev)", "when": "music", "url": "https://github.com/GyanD/codexffmpeg/releases/download/7.1/ffmpeg-7.1-essentials_build.zip",
+      "sha256": null, "unzip": "third_party/ffmpeg", "license": "GPL-3.0 (build); used as a separate program, not linked or redistributed", "required": false,
+      "why": "converter o remix da música de batalha (tools/music); só se o usuário pôs a música e não tem FFmpeg" },
     {
       "name": "NVIDIA Streamline SDK (DLSS)",
       "url": "https://github.com/NVIDIA-RTX/Streamline/releases/download/v2.14.16/streamline-sdk-v2.14.16.zip",

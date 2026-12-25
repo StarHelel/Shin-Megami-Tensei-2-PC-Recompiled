@@ -97,6 +97,16 @@ static const char *const k_tr[][3] = {
     {"Salvar, carregar e a checagem do cartão sem a espera do PS1. O som para por um instante enquanto o cartão é lido ou gravado.",
      "Saving, loading and the card check without the PS1's wait. The sound stops for a moment while the card is read or written.",
      "Guardar, cargar y la comprobación de la tarjeta sin la espera de la PS1. El sonido se detiene un instante mientras se lee o escribe la tarjeta."},
+    {"Música de batalha", "Battle music", "Música de batalla"},
+    {"Remix do GaMetal", "Remix by GaMetal", "Remix de GaMetal"},
+    {"Combates comuns. Remix: \"Battle Theme (Shin Megami Tensei II) - GaMetal Remix\", de GaMetal "
+     "(youtube.com/watch?v=a0TfDzOGcfY). Música original: Tsukasa Masuko.",
+     "Regular battles. Remix: \"Battle Theme (Shin Megami Tensei II) - GaMetal Remix\" by GaMetal "
+     "(youtube.com/watch?v=a0TfDzOGcfY). Original music: Tsukasa Masuko.",
+     "Combates comunes. Remix: \"Battle Theme (Shin Megami Tensei II) - GaMetal Remix\", de GaMetal "
+     "(youtube.com/watch?v=a0TfDzOGcfY). Música original: Tsukasa Masuko."},
+    {"Remix da música de batalha", "Battle music remix", "Remix de la música de batalla"},
+    {"Falta music\\battle_remix.mp3 (toca a original)", "Missing music\\battle_remix.mp3 (original plays)", "Falta music\\battle_remix.mp3 (suena la original)"},
     {"Ícones de botão", "Button icons", "Iconos de botón"},
     {"Conferindo o disco", "Checking the disc", "Comprobando el disco"},
     {"Ferramentas (Python, Git)", "Tools (Python, Git)", "Herramientas (Python, Git)"},
@@ -175,11 +185,11 @@ static const char *const k_tr[][3] = {
     {"Pronto. Ajustes em taizo.ini", "Ready. Settings in taizo.ini", "Listo. Ajustes en taizo.ini"},
     {"Não foi possível abrir o jogo.", "Could not start the game.", "No se pudo abrir el juego."},
     {"Não inclui arquivos do jogo: use somente a sua própria cópia. Projeto de fãs gratuito, sem relação com Atlus, "
-     "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Base: PSXRecomp (PolyForm Noncommercial).",
+     "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Remix da música de batalha: GaMetal. Base: PSXRecomp (PolyForm Noncommercial).",
      "Includes no game files: use only your own copy. Free fan project, not affiliated with Atlus, SEGA or Sony. "
-     "English translation and enhancements: Roman215. Base: PSXRecomp (PolyForm Noncommercial).",
+     "English translation and enhancements: Roman215. Battle music remix: GaMetal. Base: PSXRecomp (PolyForm Noncommercial).",
      "No incluye archivos del juego: usa solo tu propia copia. Proyecto de fans gratuito, sin relación con Atlus, SEGA "
-     "ni Sony. Traducción inglesa y mejoras: Roman215. Base: PSXRecomp (PolyForm Noncommercial)."},
+     "ni Sony. Traducción inglesa y mejoras: Roman215. Remix de la música de batalla: GaMetal. Base: PSXRecomp (PolyForm Noncommercial)."},
     {"O jogo roda a 30 FPS (original); o Frame Generation gera um quadro entre cada dois: 60 FPS na tela.",
      "The game runs at 30 FPS (original); Frame Generation makes one frame between every two: 60 FPS on screen.",
      "El juego va a 30 FPS (original); el Frame Generation genera un fotograma entre cada dos: 60 FPS en pantalla."},
@@ -236,6 +246,7 @@ struct Cfg {
     int fsr_mode = 0;     // T075: native renderer, FSR 3.1 native AA / Quality (k_fsr_mode_ini)
     int icons = 0, confirm_west = 1, volume = 100, spu_hq = 1, stick_dz = 50;  // stick_dz: % of stick travel
     int disc_speed = 3;   // T078: k_disc_speed, faster loading
+    int battle_remix = 1; // T071: 0 original battle music, 1 remix
     int fast_card = 1;    // T078: no waiting for the memory card
     std::string disc;
 };
@@ -278,6 +289,7 @@ static void load() {
         num("fullscreen", g.fullscreen); num("vsync", g.vsync);
         num("pgxp", g.pgxp); num("confirm_west", g.confirm_west); num("volume", g.volume); num("spu_hq", g.spu_hq); num("stick_deadzone", g.stick_dz);
         num("fast_card", g.fast_card);
+        num("battle_remix", g.battle_remix);
         if (!strcmp(k, "disc_speed"))
             for (int i = 0; i < 5; i++) if (atoi(v) == k_disc_speed[i]) g.disc_speed = i;
         if (!strcmp(k, "disc")) g.disc = v;
@@ -295,7 +307,7 @@ static bool save() {
     fprintf(f, "present_api=%s\nframe_generation=%d\nreflex=%s\n", k_api_ini[g.api], g.fg, k_reflex_ini[g.reflex]);
     if (g.tech >= 0) fprintf(f, "upscaler=%s\n", k_tech_ini[g.tech]);
     fprintf(f, "fsr_model=%s\nfsr_mode=%s\n", k_fsr_model_ini[g.fsr_model], k_fsr_mode_ini[g.fsr_mode]);
-    fprintf(f, "disc_speed=%d\nfast_card=%d\n", k_disc_speed[g.disc_speed], g.fast_card);
+    fprintf(f, "disc_speed=%d\nfast_card=%d\nbattle_remix=%d\n", k_disc_speed[g.disc_speed], g.fast_card, g.battle_remix);
     fprintf(f, "texture_filtering=%s\npgxp=%d\nbutton_icons=%s\nconfirm_west=%d\nvolume=%d\nspu_hq=%d\nstick_deadzone=%d\ndisc=%s\n",
             k_tex_ini[g.texfilter], g.pgxp, k_icon_ini[g.icons], g.confirm_west, g.volume, g.spu_hq, g.stick_dz, g.disc.c_str());
     fclose(f);
@@ -434,6 +446,8 @@ static void refresh_checks() {
     g_checks.push_back({"DLSS (NVIDIA RTX)", have_dlss_files(), g_rtx ? "Falta: será baixado" : "Não se aplica (sem placa RTX)"});
     g_checks.push_back({"AMD FSR (FidelityFX)", have_fsr_files(), "Falta: será baixado"});
     g_checks.push_back({"Ícones de botão (Xbox, Switch, teclado)", exists(path("textures\\buttons\\taizo_pack.sha256")), "Falta: será baixado"});
+    g_checks.push_back({"Remix da música de batalha", exists(path("port\\Taizo\\build-release\\music\\battle_remix.tbgm")),
+                        exists(path("music\\battle_remix.mp3")) ? "Falta: será feito na instalação" : "Falta music\\battle_remix.mp3 (toca a original)"});
 }
 
 // ---------------------------------------------------------------- the install run (tools\install_run.ps1)
@@ -630,6 +644,7 @@ static bool launch() {
     SetEnvironmentVariableA("TAIZO_DLSS_PRESET", "K");
     SetEnvironmentVariableA("TAIZO_DISC_SPEED", std::to_string(k_disc_speed[g.disc_speed]).c_str());
     SetEnvironmentVariableA("TAIZO_FAST_CARD", g.fast_card ? "on" : "off");
+    SetEnvironmentVariableA("TAIZO_BATTLE_MUSIC", g.battle_remix ? "remix" : "original");
     SetEnvironmentVariableA("TAIZO_BUTTON_ICONS", k_icon_ini[g.icons]);
     SetEnvironmentVariableA("TAIZO_CONFIRM_WEST", g.confirm_west ? "1" : "0");
     std::string dir = exe.substr(0, exe.find_last_of('\\'));
@@ -780,7 +795,17 @@ static void tab_audio() {
     bool hq = g.spu_hq;
     ImGui::Checkbox(T("Áudio de alta qualidade"), &hq);
     g.spu_hq = hq;
+    const bool have_remix = exists(path("port\\Taizo\\build-release\\music\\battle_remix.tbgm"));
+    const char *bm[] = {"Original", T("Remix do GaMetal")};
+    ImGui::BeginDisabled(!have_remix);
+    ImGui::Combo(T("Música de batalha"), &g.battle_remix, bm, 2);
+    ImGui::EndDisabled();
     ImGui::PopItemWidth();
+    if (!have_remix) ImGui::TextDisabled("%s", T("Falta music\\battle_remix.mp3 (toca a original)"));
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextDisabled("%s", T("Combates comuns. Remix: \"Battle Theme (Shin Megami Tensei II) - GaMetal Remix\", de GaMetal "
+                                "(youtube.com/watch?v=a0TfDzOGcfY). Música original: Tsukasa Masuko."));
+    ImGui::PopTextWrapPos();
 }
 static void tab_install() {
     ImGui::PushTextWrapPos(0);
@@ -965,7 +990,7 @@ int main(int argc, char **argv) {
         ImGui::Separator();
         ImGui::PushTextWrapPos(0);
         ImGui::TextDisabled("%s", T("Não inclui arquivos do jogo: use somente a sua própria cópia. Projeto de fãs gratuito, sem relação com Atlus, "
-                                    "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Base: PSXRecomp (PolyForm Noncommercial)."));
+                                    "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Remix da música de batalha: GaMetal. Base: PSXRecomp (PolyForm Noncommercial)."));
         ImGui::PopTextWrapPos();
         if (!have_exe) ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "%s", T("O jogo ainda não está instalado: abra a aba Instalação."));
         else ImGui::TextDisabled("%s", g_status.empty() ? T("Pronto. Ajustes em taizo.ini") : g_status.c_str());

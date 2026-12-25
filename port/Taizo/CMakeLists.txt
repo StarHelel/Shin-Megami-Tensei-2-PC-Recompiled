@@ -60,6 +60,7 @@ psxrecomp_add_game_runtime(psx-runtime
     # or AMD FSR 4 native AA + FSR Frame Generation (T072); cheats from the launcher (T073)
     EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_fps.c"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_loading.c"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_bgm.c"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_env.c"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_d3d12.cpp"
                    "${CMAKE_CURRENT_SOURCE_DIR}/src/taizo_fsr.cpp"

@@ -19,6 +19,8 @@ __pycache__/
 /port/Taizo/saves/
 /port/*.log
 /SMT2.exe
+# the battle remix is GaMetal's work, not ours: each user supplies their own copy (README, "Battle music remix")
+/music/
 /taizo.ini
 /port/Taizo/generated/
 /port/Taizo/disc/

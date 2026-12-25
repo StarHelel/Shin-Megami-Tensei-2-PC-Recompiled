@@ -45,10 +45,23 @@ DLSS: **o instalador confere e baixa** o que faltar; a aba **Instalação** do l
 - Ícones de botão por controle (Xbox LB/RB/LT/RT/Y, Switch L/R/ZL/ZR/X, teclas do teclado), redesenhados dos glifos do
   próprio HUD do jogo e baixados na instalação; no modo automático, seguem o controle conectado.
 
+## Remix da música de batalha (opcional)
+
+Os combates comuns podem tocar **"Battle Theme (Shin Megami Tensei II) - GaMetal Remix", do GaMetal**
+([YouTube](https://www.youtube.com/watch?v=a0TfDzOGcfY), [jonnyatma.com](https://www.jonnyatma.com)), no lugar da
+música original. O remix é obra do GaMetal e **não vem com o Taizo**: sem ele, toca a música original.
+
+1. Consiga a faixa completa do GaMetal (3 min 45 s, sem cortes), dê a ela o nome `battle_remix` mantendo a extensão
+   (`.mp3`, `.m4a`, `.webm`, `.opus`, `.ogg`, `.flac` ou `.wav`) e ponha numa pasta `music` ao lado do `SMT2.exe`.
+2. Clique em **Instalar**. Já instalou? Basta `python -I tools\music\make_music.py` na pasta do Taizo.
+3. Launcher, aba **Áudio** → **Música de batalha**: *Remix do GaMetal* ou *Original*.
+
 ## Créditos
 
 - *Shin Megami Tensei II* © ATLUS.
 - Tradução inglesa e melhorias: Roman215 (MIT).
+- Remix da música de batalha: **GaMetal** — ["Battle Theme (Shin Megami Tensei II) - GaMetal Remix"](https://www.youtube.com/watch?v=a0TfDzOGcfY).
+  Música original: Tsukasa Masuko.
 - Base: [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp) (PolyForm Noncommercial).
 - NVIDIA DLSS (Streamline) e AMD FidelityFX: baixados dos sites oficiais durante a instalação.
 

@@ -21,3 +21,5 @@ Próximos passos:
 3. T061: rodar `tools/install_run.ps1` de ponta a ponta (de preferência num PC/usuário limpo).
 4. T078 (feito): loadings e memory card rápidos. Para medir: `TAIZO_LOAD_TRACE=<arquivo>`. Salvar no jogo: academia (GYM) de Valhalla,
    atrás do personagem no savestate do slot 0; copie `port/Taizo/saves` antes de testar gravação.
+5. T071 (feito): remix da batalha. A música só começa ao escolher FIGHT ou AUTO no encontro. `TAIZO_WAV=<arquivo>` grava o som final
+   (S16 estéreo 44,1 kHz) para conferir o que tocou.

@@ -133,6 +133,20 @@ Run $python @("$root\third_party\psxrecomp\psxrecomp_cli.py", 'generate', '--con
 Write-Output '@@STEP build'
 Run $python @("$root\third_party\psxrecomp\psxrecomp_cli.py", 'rebuild', '--config', "$proj\game.toml", '--project-root', $proj, '--build-dir', "$proj\build-release", '--no-pgo')
 
+# ---- 5. battle music remix (T071): music\battle_remix.mp3 -> build-release\music\battle_remix.tbgm (skipped without it)
+if (Get-ChildItem "$root\music\battle_remix.*" -ErrorAction SilentlyContinue) {
+    # FFmpeg only decodes it: the user's own, else the copy in third_party
+    $f = $deps.files | Where-Object { $_.when -eq 'music' } | Select-Object -First 1
+    $dst = "$root\$($f.unzip)"
+    if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue) -and -not (Test-Path $dst)) {
+        $zip = "$root\build\dl_" + [IO.Path]::GetFileName($f.url)
+        Download $f.url $zip
+        Expand-Archive -Path $zip -DestinationPath $dst -Force
+        Remove-Item $zip
+    }
+}
+Run $python @('-I', "$root\tools\music\make_music.py", $root)
+
 # ---- 6. DLSS (only on NVIDIA RTX): the user's local SDK first (C:\DLSS), else NVIDIA's download
 Write-Output '@@STEP dlss'
 foreach ($f in $deps.files | Where-Object { $_.when -eq 'rtx' }) {
