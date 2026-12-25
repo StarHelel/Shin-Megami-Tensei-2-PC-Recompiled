@@ -133,8 +133,8 @@ Run $python @("$root\third_party\psxrecomp\psxrecomp_cli.py", 'generate', '--con
 Write-Output '@@STEP build'
 Run $python @("$root\third_party\psxrecomp\psxrecomp_cli.py", 'rebuild', '--config', "$proj\game.toml", '--project-root', $proj, '--build-dir', "$proj\build-release", '--no-pgo')
 
-# ---- 5. battle music remix (T071): music\battle_remix.mp3 -> build-release\music\battle_remix.tbgm (skipped without it)
-if (Get-ChildItem "$root\music\battle_remix.*" -ErrorAction SilentlyContinue) {
+# ---- 5. replacement battle music (T071, T080, T081): music\<name>.mp3 -> build-release\music\<name>.tbgm (skipped without it)
+if (Get-ChildItem "$root\music\battle_remix.*", "$root\music\fiend_nocturne.*", "$root\music\alice_triple_mix.*" -ErrorAction SilentlyContinue) {
     # FFmpeg only decodes it: the user's own, else the copy in third_party
     $f = $deps.files | Where-Object { $_.when -eq 'music' } | Select-Object -First 1
     $dst = "$root\$($f.unzip)"

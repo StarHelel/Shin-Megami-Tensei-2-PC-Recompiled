@@ -1,8 +1,15 @@
-/* [TAIZO] T071 — battle music remix (user 2026-12-24).
+/* [TAIZO] T071, T080, T081 — replacement battle music (user 2026-12-24, 2026-12-25).
  *
  * The music of regular battles is replaced by "Battle Theme (Shin Megami Tensei II) - GaMetal Remix", by GaMetal
  * (https://www.youtube.com/watch?v=a0TfDzOGcfY); original music by Tsukasa Masuko. tools/music/make_music.py turns the
  * user's copy of the remix into <exe dir>/music/battle_remix.tbgm (stereo S16 44100 Hz, level matched, loop points).
+ *
+ * T080: battles against the fiends Ghost Q, Sage of Time, Hell Biker and Matador get "Fiend", by Kenichi Tsuchiya, from
+ * Shin Megami Tensei III: Nocturne (https://www.youtube.com/watch?v=N411-lFRIKk) in place of the game's "Majin" by
+ * Tsukasa Masuko: <exe dir>/music/fiend_nocturne.tbgm. That SEQ is read into the regular battle song's place.
+ * T081: Alice has the same SEQ, and gets "Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)", mix by Yaoguai
+ * Kai, music by Kenichi Tsuchiya (https://www.youtube.com/watch?v=e6N6oxS-rZ0): <exe dir>/music/alice_triple_mix.tbgm.
+ * The enemy's id (0x801FC342, set before the encounter) tells the fiends apart.
  *
  * The game's battle music is a SEQ (file 0x2F0) that stays in RAM from the title screen on (0x80188E28, the game's
  * sequence slot 0x1B), so an encounter starts it without reading the disc; slot 0x1A (0x80185628) gets the songs that
@@ -14,7 +21,8 @@
  * "playing" flag, read once per VBlank, so it also starts right after loading a state made in the middle of a battle.
  * It is mixed into the SPU output (spu_set_pcm_overlay), before the host volume.
  *
- * TAIZO_BATTLE_MUSIC=original (launcher: Audio tab) keeps the game's own battle music; so does a missing file.
+ * TAIZO_BATTLE_MUSIC, TAIZO_FIEND_MUSIC and TAIZO_ALICE_MUSIC=original (launcher: Audio tab) keep the game's own
+ * music; so does a missing file.
  * Dev: TAIZO_WAV=<file> writes the final mix as raw stereo S16 44100 Hz. */
 #include <stdint.h>
 #include <stdio.h>
@@ -42,40 +50,59 @@ extern void mod_register_frame_hook(void (*hook)(void));
 
 static const struct { uint32_t access, seq; } k_slot[] = {{0x8016AE66u, 0x80188E28u}, {0x8016AE64u, 0x80185628u}};
 
-/* First 64 bytes of the battle song's SEQ (unique on the disc) */
-static const uint32_t k_battle_seq[16] = {
-    0x53455170u, 0x01000000u, 0xBB06E001u, 0x00020158u, 0xC10000C0u, 0x02C20001u, 0x0003C300u, 0xC50004C4u,
-    0x07B00205u, 0x07B1007Fu, 0x07B2007Fu, 0x07B3007Fu, 0x07B4007Fu, 0x07B5007Fu, 0x931E817Fu, 0x21286421u};
+#define ENEMY_ID     0x801FC342u
+#define ALICE        0x130u
+#define GHOST_Q      0x131u
+#define MATADOR      0x134u
+#define MAJIN_SEQ    {0x53455170u, 0x01000000u, 0xA107E001u, 0x00010220u, 0xC10000C0u, 0x02C20001u, 0x0003C300u, 0xC50004C4u, \
+                      0x06C60005u, 0x0207C700u, 0x007F07B0u, 0x007F07B1u, 0x007F07B2u, 0x007F07B3u, 0x007F07B4u, 0x007F07B5u}
+
+typedef struct {
+    const char *env;
+    const wchar_t *file;
+    uint16_t enemy_first, enemy_last;  /* 0, 0: any */
+    uint32_t seq[16];  /* first 64 bytes of the game's SEQ (battle: unique on the disc) */
+    int16_t *pcm;
+    uint32_t loop_start, loop_end;
+} Track;
+#define TRACKS 3u
+static Track g_track[TRACKS] = {
+    {"TAIZO_BATTLE_MUSIC", L"music\\battle_remix.tbgm", 0, 0,
+     {0x53455170u, 0x01000000u, 0xBB06E001u, 0x00020158u, 0xC10000C0u, 0x02C20001u, 0x0003C300u, 0xC50004C4u,
+      0x07B00205u, 0x07B1007Fu, 0x07B2007Fu, 0x07B3007Fu, 0x07B4007Fu, 0x07B5007Fu, 0x931E817Fu, 0x21286421u}},
+    {"TAIZO_FIEND_MUSIC", L"music\\fiend_nocturne.tbgm", GHOST_Q, MATADOR, MAJIN_SEQ},
+    {"TAIZO_ALICE_MUSIC", L"music\\alice_triple_mix.tbgm", ALICE, ALICE, MAJIN_SEQ},
+};
 
 #define XFADE 2205u        /* 50 ms crossfade into the loop */
 #define FULL_VOLUME 100.0f /* what the game sets for battle music */
 
-static int16_t *g_pcm;
-static uint32_t g_loop_start, g_loop_end, g_pos;
+static const Track *g_cur;  /* what g_pos is a position of */
+static uint32_t g_pos;
 static int g_playing;
 static float g_vol = FULL_VOLUME, g_target = FULL_VOLUME, g_step;  /* step: per VBlank */
 static FILE *g_wav;
 
-static int load_remix(void) {
-    const char *m = getenv("TAIZO_BATTLE_MUSIC");
+static int load_track(Track *t) {
+    const char *m = getenv(t->env);
     if (m && !strcmp(m, "original")) return 0;
     wchar_t path[MAX_PATH + 32];
     DWORD n = GetModuleFileNameW(NULL, path, MAX_PATH);
     if (!n || n >= MAX_PATH) return 0;
     while (n && path[n - 1] != L'\\' && path[n - 1] != L'/') n--;
-    wcscpy(path + n, L"music\\battle_remix.tbgm");
+    wcscpy(path + n, t->file);
     FILE *f = _wfopen(path, L"rb");
     if (!f) return 0;
     uint32_t h[5];  /* "TBGM", rate, frames, loop start, loop end */
     int ok = fread(h, 4, 5, f) == 5 && h[0] == 0x4D474254u && h[1] == 44100u && h[2] < 44100u * 1200u &&
              h[3] >= XFADE && h[3] < h[4] && h[4] <= h[2];
     if (ok) {
-        g_pcm = malloc((size_t)h[2] * 4u);
-        ok = g_pcm && fread(g_pcm, 4, h[2], f) == h[2];
+        t->pcm = malloc((size_t)h[2] * 4u);
+        ok = t->pcm && fread(t->pcm, 4, h[2], f) == h[2];
     }
     fclose(f);
-    if (!ok) { free(g_pcm); g_pcm = NULL; return 0; }
-    g_loop_start = h[3]; g_loop_end = h[4];
+    if (!ok) { free(t->pcm); t->pcm = NULL; return 0; }
+    t->loop_start = h[3]; t->loop_end = h[4];
     return 1;
 }
 
@@ -83,36 +110,53 @@ static int16_t sat16(float v) { return (int16_t)(v > 32767.f ? 32767.f : v < -32
 
 static void bgm_mix(int16_t *stereo, uint32_t frames) {
     if (g_playing) {
+        const int16_t *pcm = g_cur->pcm;
+        const uint32_t loop_start = g_cur->loop_start, loop_end = g_cur->loop_end;
         const float vol = g_vol / FULL_VOLUME;
         for (uint32_t i = 0; i < frames; i++) {
-            float l = g_pcm[g_pos * 2], r = g_pcm[g_pos * 2 + 1];
-            const uint32_t left = g_loop_end - g_pos;
+            float l = pcm[g_pos * 2], r = pcm[g_pos * 2 + 1];
+            const uint32_t left = loop_end - g_pos;
             if (left <= XFADE) {  /* blend into what comes before the loop start, so the jump keeps the beat */
-                const uint32_t j = g_loop_start - left;
+                const uint32_t j = loop_start - left;
                 const float t = (float)(XFADE - left) / XFADE;
-                l += (g_pcm[j * 2] - l) * t;
-                r += (g_pcm[j * 2 + 1] - r) * t;
+                l += (pcm[j * 2] - l) * t;
+                r += (pcm[j * 2 + 1] - r) * t;
             }
             stereo[i * 2] = sat16(stereo[i * 2] + l * vol);
             stereo[i * 2 + 1] = sat16(stereo[i * 2 + 1] + r * vol);
-            if (++g_pos >= g_loop_end) g_pos = g_loop_start;
+            if (++g_pos >= loop_end) g_pos = loop_start;
         }
     }
     if (g_wav) fwrite(stereo, 4, frames, g_wav);
 }
 
-/* Access number of the battle song in slot i, -1 if that slot holds something else. */
-static int battle_access(unsigned i) {
+/* The track that replaces the song in slot i (NULL: none does) and the song's access number. */
+static const Track *slot_track(unsigned i, int *access) {
     const int a = (int16_t)psx_read_half(k_slot[i].access);
-    if (a < 0 || a > 31) return -1;
-    for (unsigned w = 0; w < 16; w++)
-        if (psx_read_word(k_slot[i].seq + w * 4u) != k_battle_seq[w]) return -1;
-    return a;
+    if (a < 0 || a > 31) return NULL;
+    for (unsigned t = 0; t < TRACKS; t++) {
+        if (!g_track[t].pcm) continue;
+        unsigned w = 0;
+        while (w < 16 && psx_read_word(k_slot[i].seq + w * 4u) == g_track[t].seq[w]) w++;
+        if (w < 16) continue;
+        if (g_track[t].enemy_first) {
+            const uint32_t e = psx_read_half(ENEMY_ID);
+            if (e < g_track[t].enemy_first || e > g_track[t].enemy_last) continue;
+        }
+        *access = a;
+        return &g_track[t];
+    }
+    return NULL;
 }
 
-static int is_battle(uint32_t arg) {
-    const int a = (int16_t)(arg & 0xFFFFu);
-    return a >= 0 && (battle_access(0) == a || battle_access(1) == a);
+static const Track *track_of(uint32_t arg) {
+    const int want = (int16_t)(arg & 0xFFFFu);
+    for (unsigned i = 0; i < 2; i++) {
+        int a;
+        const Track *t = slot_track(i, &a);
+        if (t && a == want) return t;
+    }
+    return NULL;
 }
 
 static uint32_t seq_state(int access) {
@@ -128,9 +172,11 @@ static void mute_guest(uint32_t st) {
 }
 
 static int on_play(CPUState *cpu) {
-    if (is_battle(cpu->gpr[4])) {
+    const Track *t = track_of(cpu->gpr[4]);
+    if (t) {
         const uint32_t st = seq_state((int)(cpu->gpr[4] & 0xFFFFu));
         if (st) mute_guest(st);
+        g_cur = t;
         g_pos = 0;
         g_vol = g_target = FULL_VOLUME;
     }
@@ -138,7 +184,7 @@ static int on_play(CPUState *cpu) {
 }
 
 static int on_set_vol(CPUState *cpu) {
-    if (is_battle(cpu->gpr[4])) {
+    if (track_of(cpu->gpr[4])) {
         const uint32_t l = cpu->gpr[5] & 0xFFFFu, r = cpu->gpr[6] & 0xFFFFu;
         g_vol = g_target = (float)((l > 127u ? 127u : l) + (r > 127u ? 127u : r)) / 2.f;
         cpu->gpr[5] = cpu->gpr[6] = 0;
@@ -149,7 +195,7 @@ static int on_set_vol(CPUState *cpu) {
 /* The game's fades go all the way down or up. The volume argument of a fade-out is the current volume, which the game
  * reads back from the muted sequence (0), so it is not used. */
 static int fade(CPUState *cpu, float target) {
-    if (!is_battle(cpu->gpr[4])) return 0;
+    if (!track_of(cpu->gpr[4])) return 0;
     const uint32_t ticks = cpu->gpr[6] & 0xFFFFu;
     g_target = target;
     g_step = FULL_VOLUME / (float)(ticks ? ticks : 1u);
@@ -163,15 +209,18 @@ static int on_crescendo(CPUState *cpu) {
 
 static void bgm_vblank(void) {
     int on = 0;
-    if (g_pcm) {
-        for (unsigned i = 0; i < 2 && !on; i++) {
-            const int a = battle_access(i);
-            const uint32_t st = a >= 0 ? seq_state(a) : 0;
-            if (st && (psx_read_word(st + ST_FLAGS) & 1u)) { on = 1; mute_guest(st); }
+    for (unsigned i = 0; i < 2 && !on; i++) {
+        int a = -1;
+        const Track *t = slot_track(i, &a);
+        const uint32_t st = t ? seq_state(a) : 0;
+        if (st && (psx_read_word(st + ST_FLAGS) & 1u)) {
+            on = 1;
+            mute_guest(st);
+            if (t != g_cur) { g_cur = t; g_pos = 0; }  /* a save state from another kind of battle */
         }
-        if (g_vol < g_target) g_vol = g_vol + g_step > g_target ? g_target : g_vol + g_step;
-        else if (g_vol > g_target) g_vol = g_vol - g_step < g_target ? g_target : g_vol - g_step;
     }
+    if (g_vol < g_target) g_vol = g_vol + g_step > g_target ? g_target : g_vol + g_step;
+    else if (g_vol > g_target) g_vol = g_vol - g_step < g_target ? g_target : g_vol - g_step;
     g_playing = on;
     spu_set_pcm_overlay(bgm_mix);  /* again every time: the runtime clears it when a mod plan activates */
 }
@@ -179,7 +228,8 @@ static void bgm_vblank(void) {
 __attribute__((constructor)) static void taizo_bgm_register(void) {
     const char *w = getenv("TAIZO_WAV");
     if (w && *w) g_wav = fopen(w, "wb");
-    const int on = load_remix();
+    int on = 0;
+    for (unsigned t = 0; t < TRACKS; t++) on |= load_track(&g_track[t]);
     if (!on && !g_wav) return;
     mod_register_frame_hook(bgm_vblank);
     if (!on) return;

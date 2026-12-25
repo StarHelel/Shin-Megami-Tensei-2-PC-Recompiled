@@ -62,7 +62,9 @@ Todos vêm desligados. Valem a partir da próxima vez que o jogo for aberto.
 | Fiends garantidos | Os 30 lugares onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um |
 | XP ganho em batalhas | Multiplica o XP: 3x, 5x, 10x, 16x, 99x, 255x ou 9999x (a EXP continua parando em 1.676.500; a mensagem mostra no máximo 65.535) |
 
-## Remix da música de batalha (opcional)
+## Outras músicas de batalha (opcional)
+
+### Combates comuns
 
 Os combates comuns podem tocar **"Battle Theme (Shin Megami Tensei II) - GaMetal Remix", do GaMetal**
 ([YouTube](https://www.youtube.com/watch?v=a0TfDzOGcfY), [jonnyatma.com](https://www.jonnyatma.com)), no lugar da
@@ -73,12 +75,34 @@ música original. O remix é obra do GaMetal e **não vem com o Taizo**: sem ele
 2. Clique em **Instalar**. Já instalou? Basta `python -I tools\music\make_music.py` na pasta do Taizo.
 3. Launcher, aba **Áudio** → **Música de batalha**: *Remix do GaMetal* ou *Original*.
 
+### Fiends
+
+As lutas contra Ghost Q, Sage of Time, Hell Biker e Matador podem tocar **"Fiend", de Kenichi Tsuchiya, do *Shin Megami
+Tensei III: Nocturne*** ([YouTube](https://www.youtube.com/watch?v=N411-lFRIKk), publicada por Megaten Music).
+A faixa © ATLUS **não vem com o Taizo**: sem ela, toca a música original.
+
+Os passos são os mesmos acima, com essa gravação (3 min 25 s, sem cortes) chamada `fiend_nocturne`. Launcher, aba
+**Áudio** → **Música dos fiends**: *Shin Megami Tensei III: Nocturne* ou *Original*.
+
+### Alice
+
+A luta contra a Alice pode tocar **"Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)", do Yaoguai Kai**
+([YouTube](https://www.youtube.com/watch?v=e6N6oxS-rZ0)), uma mistura de três versões do tema de Kenichi Tsuchiya. Ela
+**não vem com o Taizo**: sem ela, toca a música original. O começo é baixinho: a batida entra depois de uns 15 segundos.
+
+Os mesmos passos, com a faixa completa (4 min 44 s, sem cortes) chamada `alice_triple_mix`. Launcher, aba **Áudio** →
+**Música da Alice**: *Triple Mix de Yaoguai Kai* ou *Original*.
+
 ## Créditos
 
 - *Shin Megami Tensei II* © ATLUS.
 - Tradução inglesa e melhorias: Roman215 (MIT).
 - Remix da música de batalha: **GaMetal** — ["Battle Theme (Shin Megami Tensei II) - GaMetal Remix"](https://www.youtube.com/watch?v=a0TfDzOGcfY).
   Música original: Tsukasa Masuko.
+- Música dos fiends: **Kenichi Tsuchiya** — ["Fiend"](https://www.youtube.com/watch?v=N411-lFRIKk), do *Shin Megami
+  Tensei III: Nocturne* © ATLUS. Música original: Tsukasa Masuko.
+- Música da Alice: **Yaoguai Kai** — ["Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)"](https://www.youtube.com/watch?v=e6N6oxS-rZ0).
+  Composição: Kenichi Tsuchiya. Música original: Tsukasa Masuko.
 - Base: [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp) (PolyForm Noncommercial).
 - NVIDIA DLSS (Streamline) e AMD FidelityFX: baixados dos sites oficiais durante a instalação.
 
