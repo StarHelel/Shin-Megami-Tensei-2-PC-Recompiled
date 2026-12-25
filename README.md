@@ -37,11 +37,15 @@ checks for and downloads** whatever is missing; the launcher's **Install** tab s
 ## Graphics
 
 - Internal resolution from 1x (320×240) to 4K.
+- **16:9 without stretching**: exploration and battles show more scenery at the sides, and the frame, panels, menus and
+  messages use the whole width while text, characters and enemies keep their original proportions. Painted rooms are
+  zoomed in evenly to fill the view, so their top edge is cropped. The opening, movies and title screen stay in 4:3, and
+  the launcher can put the whole game back in 4:3.
 - **Faster loading and saving**: disc data at up to 16x (8x by default; movies and voices keep their speed) and a memory
   card without the PS1's wait. Both can be turned off in the launcher.
 - **Every enemy visible, with its own HP bar**: the original draws one sprite per enemy group; here each enemy has its own
-- **The hero's name shows your alignment.** On every interface screen the name is blue for Law, red for Chaos and the original colour for Neutral, and it changes the moment your alignment does. Names inside messages and dialogue keep the text colour.
   sprite, with an HP bar and its current HP above it.
+- **The hero's name shows your alignment.** On every interface screen the name is blue for Law, red for Chaos and the original colour for Neutral, and it changes the moment your alignment does. Names inside messages and dialogue keep the text colour.
 - **60 FPS through Frame Generation**: the game keeps its original 30 FPS and Frame Generation draws one frame between
   every two. **NVIDIA DLSS** (DLAA, preset K forced, + DLSS Frame Generation 2x, RTX cards) with **NVIDIA Reflex**
   (On / On + Boost), or **AMD FSR** native AA + FSR Frame Generation on other cards.

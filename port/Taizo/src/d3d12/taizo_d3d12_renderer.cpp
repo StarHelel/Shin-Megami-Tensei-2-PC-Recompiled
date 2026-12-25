@@ -1625,10 +1625,13 @@ static void ensure_cpu(void) {
 // ---------------------------------------------------------------- native-wide surfaces
 static int wide_dx(void) { return s_wide_offset + view_shift - s_wide_cur_base; }
 
+static Tex s_snap;   // T083: rows of a wide surface kept by b_wide_snapshot
+
 static void wide_free_all(void) {
     int any = 0;
     for (int i = 0; i < WIDE_MAX_SURF; i++) any |= s_wide[i].res != nullptr;
     if (any && s_dev) gpu_sync();
+    free_tex(&s_snap);
     for (int i = 0; i < WIDE_MAX_SURF; i++) {
         free_tex(&s_wide[i]);
         free_tex(&s_wide_ds[i]);
@@ -2402,6 +2405,38 @@ static void b_wide_clear_margins(int base_x, int y, int h, uint16_t color, int s
     if (sides & 2) r[n++] = {W - margin, y0, W, y1};
     if (n) wide_clear_rects(i, r, n, color);
 }
+// T083: a picture of the view that the game keeps in VRAM and draws back every frame (battles), as wide as shown.
+static void b_wide_snapshot(int keep, int base_x, int y, int h) {
+    if (!s_ready || s_wide_w <= 0 || y < 0 || h <= 0 || y + h > VRAM_H) return;
+    flush_tex_batch();
+    flush_geometry();
+    const int i = wide_surf_for(base_x), S = s_scale, W = s_wide_w * S, H = h * S;
+    if (i < 0) return;
+    const int fits = s_snap.res && s_snap.w == W && s_snap.h == H;
+    if (!keep && !fits) {   // a savestate made in a battle: no picture of the sides
+        b_wide_clear_margins(base_x, y, h, 0, 3);
+        return;
+    }
+    if (!fits) {
+        if (s_snap.res) gpu_sync();
+        free_tex(&s_snap);
+        if (!make_tex(&s_snap, DXGI_FORMAT_R8G8B8A8_UNORM, W, H, D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST,
+                      nullptr))
+            return;
+    }
+    ID3D12GraphicsCommandList *cl = cmd();
+    Tex *from = keep ? &s_wide[i] : &s_snap, *into = keep ? &s_snap : &s_wide[i];
+    to(cl, from, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    to(cl, into, D3D12_RESOURCE_STATE_COPY_DEST);
+    D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
+    dst.Type = src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    dst.pResource = into->res;
+    src.pResource = from->res;
+    const UINT top = keep ? (UINT)(y * S) : 0u;
+    D3D12_BOX box = {0, top, 0, (UINT)W, top + (UINT)H, 1};
+    cl->CopyTextureRegion(&dst, 0, keep ? 0 : (UINT)(y * S), 0, &src, &box);
+    to(cl, &s_wide[i], D3D12_RESOURCE_STATE_RENDER_TARGET);
+}
 // CPU readback of the wide surface band (screenshots / debug dump; the per-frame path is present_wide).
 static int b_render_wide_display(uint32_t *out, int pitch, int base_x, int disp_y, int disp_h) {
     if (!s_ready || s_wide_w <= 0) return 0;
@@ -3103,6 +3138,7 @@ static struct Register {
         b.wide_disable_target = b_wide_disable_target;
         b.wide_clear = b_wide_clear;
         b.wide_clear_margins = b_wide_clear_margins;
+        b.wide_snapshot = b_wide_snapshot;
         b.render_wide_display = b_render_wide_display;
         b.display_mode_changed = depth24_upload_policy;
         gr_d3d12_api = &k_api;

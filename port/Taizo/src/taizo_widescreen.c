@@ -1,0 +1,351 @@
+/* [TAIZO] T083 — 16:9 (user 2026-12-25: without stretching the game). TAIZO_WIDE=1, from the launcher.
+ *
+ * The runtime's native-wide mode draws every command a second time on a surface 426 pixels wide (53 more on each side)
+ * and shows that one. The 3D scenery already goes past the sides of its window, so it just appears. This file lays out
+ * the rest, command by command, through psx_wide_prim_hook (tools/upstream/patch_widescreen.py); the game's memory and
+ * its own coordinates are never changed:
+ *   - the ornate frame: the sides move outwards, the top, bottom and middle bars repeat their tiles;
+ *   - backgrounds of panels and boxes get wider; text, icons and pictures only move, so they keep their proportions;
+ *   - whatever has no rule stays where it was, in the middle.
+ * Only a picture that has the frame is wide (map, menus, conversations, battles). Movies, title and the rest stay 4:3.
+ *
+ * The drawing list of the interface is read right before it is sent (0x800CD08C, from taizo_name_color.c) and each
+ * command gets its rule, by its layer, shape and the routine that made it (packets are taken in order from
+ * 0x801277F0, so what a routine drew is an address range).
+ */
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cpu_state.h"
+#include "func_override.h"
+#include "mod_plugins.h"
+
+#define PACKET_NEXT 0x801277F0u
+#define HUD_DRAW    0x8003D48Cu /* moon phase, MAG, Macca, compass */
+#define DIALOG_DRAW 0x8003E690u /* the message box, growing from the middle when it opens */
+#define PARTY_DRAW  0x8003FD2Cu /* the six panels */
+#define MAP_COMPASS 8189        /* first of the front layers of the map: arrows and compass */
+#define PANELS_LO   0x0EB380u   /* their name pictures (fixed packets) */
+#define PANELS_HI   0x0EC290u
+
+#define TALK_LO     0x0EE880u   /* the message's text (fixed packets, sent apart from the lists) */
+#define TALK_HI     0x0EEA20u
+#define MOON_LO     0x0F0B00u   /* the moon's picture (fixed packets) */
+#define MOON_HI     0x0F0D00u
+
+#define SIDE   53               /* pixels gained on each side */
+#define VIEW_W 288              /* the 3D view, x 16..304, and its width in 16:9 */
+#define WIDE_W (VIEW_W + 2 * SIDE)
+#define COLUMN 35               /* how far the middle of a side panel moves */
+
+extern int (*psx_wide_prim_hook)(uint32_t source, uint32_t *words, int count, int pass);
+extern int (*psx_state_layout_hook)(uint32_t cookie);
+extern int psx_wide_rect_w, psx_wide_rect_h;
+extern uint32_t psx_read_word(uint32_t addr);
+extern void mod_register_frame_hook(void (*hook)(void));
+
+enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, PANEL, GRID, STAY };
+enum { BY_HUD = 1, BY_PARTY, BY_DIALOG };
+
+static uint8_t g_rule[0x200000 >> 2];
+static uint32_t g_marked[8192];
+static int g_marks, g_wide;
+static struct { uint32_t lo, hi; int by; } g_range[8];
+static int g_ranges;
+
+static int sx(uint32_t w) { return (int)((int32_t)(w << 21) >> 21); }
+static int sy(uint32_t w) { return (int)((int32_t)(w << 5) >> 21); }
+static uint32_t xy(int x, int y) { return ((uint32_t)x & 0x7FFu) | (((uint32_t)y & 0x7FFu) << 16); }
+static int widen(int x) { return 160 + ((x - 160) * WIDE_W + (x < 160 ? -VIEW_W : VIEW_W) / 2) / VIEW_W; }
+
+/* words of a drawing command, 0 = not one (or a polyline) */
+static int command_words(uint32_t op) {
+    if (op >= 0x20 && op < 0x40) {
+        const int n = op & 8 ? 4 : 3;
+        return 1 + n + (op & 4 ? n : 0) + (op & 0x10 ? n - 1 : 0);
+    }
+    if (op >= 0x40 && op < 0x60) return op & 8 ? 0 : op & 0x10 ? 4 : 3;
+    if (op >= 0x60 && op < 0x80) return 2 + (op & 4 ? 1 : 0) + ((op & 0x18) ? 0 : 1);
+    return 0;
+}
+
+/* index of vertex v's word; 0 = no such vertex */
+static int vertex_word(uint32_t op, int v) {
+    if (op < 0x40) return v < (op & 8 ? 4 : 3) ? 1 + v * (1 + (op & 4 ? 1 : 0) + (op & 0x10 ? 1 : 0)) : 0;
+    if (op < 0x60) return v < 2 ? 1 + v * (op & 0x10 ? 2 : 1) : 0;
+    return v < 1 ? 1 : 0;
+}
+
+static int on_prim(uint32_t source, uint32_t *w, int count, int pass) {
+    static const int tile_x[] = {64 - SIDE, 128 - SIDE, 192 - SIDE, 256 - SIDE, 192 + SIDE};
+    static const int strip_x[] = {80 - SIDE, 144 - SIDE, 208 - SIDE, 272 - SIDE, 208 + SIDE};
+    const uint32_t op = w[0] >> 24;
+    int k, rule;
+    (void)count;
+    if (source == 0xFFFFFFFFu) return 0;
+    rule = g_rule[(source & 0x1FFFFFu) >> 2];
+    if (rule == KEEP && op >= 0x60 && op < 0x64 && (w[2] & 0xFFFFu) == VIEW_W) {
+        /* a plain rectangle as wide as the view (the one that clears it is sent apart from the lists) */
+        const int half = VIEW_W / 2 + SIDE;
+        w[1] = xy(sx(w[1]) + (pass == 0 ? -SIDE : VIEW_W / 2), sy(w[1]));
+        w[2] = (w[2] & 0xFFFF0000u) | (uint32_t)half;
+        return pass < 1;
+    }
+    if ((source & 0x1FFFFFu) >= TALK_LO && (source & 0x1FFFFFu) < TALK_HI) rule = LEFT;
+    switch (rule) {
+    case LEFT: k = -SIDE; break;
+    case RIGHT: k = SIDE; break;
+    case COL_LEFT: k = -COLUMN; break;
+    case COL_RIGHT: k = COLUMN; break;
+    case TILE_MID: w[1] = xy(tile_x[pass], sy(w[1])); return pass < 4;
+    case STRIP_MID: w[1] = xy(strip_x[pass], sy(w[1])); return pass < 4;
+    case EDGES:
+    case SCENE_EDGES: {
+        const int middle = rule == EDGES ? 160 : 0;
+        for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++)
+            w[i] = xy(sx(w[i]) + (sx(w[i]) < middle ? -SIDE : SIDE), sy(w[i]));
+        return 0;
+    }
+    case FADE:   /* in two halves: the renderer takes a rectangle wider than the screen for one over all of it */
+        for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) {
+            const int left = sx(w[i]) < 160;
+            w[i] = xy(pass == 0 ? (left ? 16 - SIDE : 160) : (left ? 160 : 304 + SIDE), sy(w[i]));
+        }
+        return pass < 1;
+    case GROW:   /* 24..296 ends as far out as EDGES puts it, and so do the lists' boxes */
+        for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++)
+            w[i] = xy(160 + (sx(w[i]) - 160) * (136 + SIDE) / 136, sy(w[i]));
+        return 0;
+    case PANEL:   /* the frame around a member of the party, as wide as the panel */
+        psx_wide_rect_w = widen(sx(w[1]) + (int)(w[3] & 0xFFFF)) - widen(sx(w[1]));
+        psx_wide_rect_h = (int)(w[3] >> 16);
+        w[1] = xy(widen(sx(w[1])), sy(w[1]));
+        return 0;
+    case GRID:   /* paper with a line every 16 pixels */
+        k = pass == 0 ? 0 : pass == 1 ? -VIEW_W : VIEW_W;
+        for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) w[i] = xy(sx(w[i]) + k, sy(w[i]));
+        return pass < 2;
+    case MAP_LINE:   /* the map's paper has a line every 10 pixels: the same ones go on at both sides */
+        k = pass == 0 ? 0 : pass == 1 ? -290 : 290;
+        for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) w[i] = xy(sx(w[i]) + k, sy(w[i]));
+        return pass < 2;
+    case WIDEN:
+        for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) w[i] = xy(widen(sx(w[i])), sy(w[i]));
+        return 0;
+    case ZOOM: {
+        /* the painted places are only as wide as the old view: the same zoom both ways, from the bottom middle */
+        const int x = sx(w[1]), y = sy(w[1]), x2 = x + (int)(w[3] & 0xFFFF), y2 = y + (int)(w[3] >> 16);
+        const int nx = x * WIDE_W / VIEW_W, ny = 56 + (y - 56) * WIDE_W / VIEW_W;
+        w[1] = xy(nx, ny);
+        psx_wide_rect_w = x2 * WIDE_W / VIEW_W - nx;
+        psx_wide_rect_h = 56 + (y2 - 56) * WIDE_W / VIEW_W - ny;
+        return 0;
+    }
+    default: return 0;
+    }
+    for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) w[i] = xy(sx(w[i]) + k, sy(w[i]));
+    return 0;
+}
+
+static void mark(uint32_t addr, int rule) {
+    if (rule == KEEP || g_marks >= (int)(sizeof g_marked / sizeof *g_marked)) return;
+    g_marked[g_marks++] = addr >> 2;
+    g_rule[addr >> 2] = (uint8_t)rule;
+}
+
+static int made_by(uint32_t node) {
+    for (int i = 0; i < g_ranges; i++)
+        if (node >= g_range[i].lo && node < g_range[i].hi) return g_range[i].by;
+    return node >= PANELS_LO && node < PANELS_HI ? BY_PARTY : 0;
+}
+
+typedef struct { int op, x0, y0, x1, y1, w, h; } Shape;
+
+static struct { int layer, x0, y0, x1, y1; } g_box;   /* the last box as wide as the view */
+
+/* Small boxes that were moved: what is drawn on one later goes with it. */
+static struct { int x0, y0, x1, y1, rule; } g_popup[16];
+static int g_popups;
+
+static int popup_rule(const Shape *s) {
+    for (int i = g_popups; i-- > 0;)
+        if (s->x0 >= g_popup[i].x0 - 1 && s->x1 <= g_popup[i].x1 + 2 && s->y0 >= g_popup[i].y0 - 1 &&
+            s->y1 <= g_popup[i].y1 + 2)
+            return g_popup[i].rule;
+    return KEEP;
+}
+
+static void add_popup(const Shape *s, int rule) {
+    if (g_popups >= (int)(sizeof g_popup / sizeof *g_popup)) return;
+    g_popup[g_popups].x0 = s->x0; g_popup[g_popups].y0 = s->y0;
+    g_popup[g_popups].x1 = s->x1; g_popup[g_popups].y1 = s->y1;
+    g_popup[g_popups++].rule = rule;
+}
+
+/* Boxes across the whole view (messages, lists): both edges go out. What is inside follows the left edge, or the
+ * right one if it stood there (arrows, scroll bars, help). */
+static int box_rule(int layer, const Shape *s) {
+    const int textured = (s->op & 4) != 0, rect = s->op >= 0x60, line = s->op >= 0x40 && s->op < 0x60;
+    const int spans = !rect && s->x0 <= 40 && s->x1 >= 280;
+    if (!textured && !rect && !line && spans && s->x0 <= 24 && s->x1 >= 296) {
+        if (layer == 11 && s->y0 < 100) {   /* a table over the view: as it was, in the middle */
+            add_popup(s, STAY);
+            return STAY;
+        }
+        g_box.layer = layer; g_box.x0 = s->x0; g_box.y0 = s->y0; g_box.x1 = s->x1; g_box.y1 = s->y1;
+        return EDGES;
+    }
+    if (layer < g_box.layer || g_box.y0 < 130 || s->y0 < g_box.y0 - 1 || s->y1 < g_box.y0 || s->y1 > g_box.y1 + 24) return KEEP;
+    if (spans) return EDGES;
+    if (s->x0 >= 250 && !(rect && s->h >= 30)) return RIGHT;
+    return s->x1 >= 0 && s->x0 < 320 ? LEFT : KEEP;
+}
+
+static int interface_rule(int layer, uint32_t node, const Shape *s) {
+    const int by = made_by(node), rect = s->op >= 0x60;
+    const int mid = (s->x0 + s->x1) / 2;
+    if (layer == 21 && rect) {   /* the frame: 16-pixel columns, 64-pixel top and bottom tiles */
+        if (s->w == 16) return s->x0 < 160 ? LEFT : RIGHT;
+        return s->x0 == 0 ? LEFT : s->x0 == 256 ? RIGHT : s->x0 == 64 ? TILE_MID : KEEP;
+    }
+    if (layer == 6 && rect && s->y0 == 136 && s->h == 16 && s->w != 256) /* the bar between the view and the panels */
+        return s->x0 == 16 ? LEFT : s->x0 == 272 ? RIGHT : s->x0 == 80 ? STRIP_MID : KEEP;
+    if (by == BY_PARTY) {
+        if (layer == 4 && !rect) return WIDEN;
+        return mid < 112 ? COL_LEFT : mid > 208 ? COL_RIGHT : KEEP;
+    }
+    if (layer > 21 && !rect && s->x0 <= 16 && s->x1 >= 304) return FADE;   /* between places */
+    if (by == BY_DIALOG && !rect && !(s->op & 4)) {
+        if (s->x0 <= 24 && s->x1 >= 296 && s->y1 - s->y0 > 1) box_rule(layer, s);   /* what is inside follows it */
+        return GROW;
+    }
+    if (by == BY_HUD) return mid < 130 ? LEFT : mid > 190 ? RIGHT : KEEP;
+    if (!rect && layer == 6 && s->y0 == 143 && s->y1 == 145) return WIDEN; /* the light on the bar */
+    if (layer == 16 && s->w == 16 && node >= MOON_LO && node < MOON_HI) return LEFT;
+    if (rect && s->w == 96 && s->h == 36 && s->y0 >= 152) return PANEL;
+    if (layer == 1 && s->op >= 0x40 && !rect) {   /* the paper behind status and equipment */
+        if (s->x0 == s->x1 && s->y0 == 16 && s->y1 == 224) return GRID;
+        if (s->x0 == 16 && s->x1 == 304) return EDGES;
+    }
+    if (layer < 16) {
+        const int plain_box = !rect && s->op < 0x40 && !(s->op & 4) && s->x1 - s->x0 >= 24 && s->y1 - s->y0 >= 12;
+        int rule = popup_rule(s);
+        if (rule == KEEP) rule = box_rule(layer, s);
+        if (rule == KEEP && !rect && !(s->op & 4) && layer == 11 && s->x1 - s->x0 <= 79)        /* the HUD's boxes */
+            rule = s->x0 <= 18 && s->x1 <= 97 ? LEFT : s->x0 >= 222 ? RIGHT : KEEP;
+        if (plain_box && (rule == LEFT || rule == RIGHT)) add_popup(s, rule);
+        if (rule != KEEP) return rule;
+    }
+    return layer == 21 ? popup_rule(s) : KEEP;   /* the chosen answer, lit up */
+}
+
+enum { WORLD, PAINTED, MAP };
+static int g_scene;
+
+/* The other list, its origin in the middle of the view: the 3D place, a painted place, or the map. */
+static int scene_rule(int layer, const Shape *s) {
+    const int rect = s->op >= 0x60, line = s->op >= 0x40 && !rect;
+    if (rect && s->x0 == -146 && s->w == 256) g_scene = PAINTED;
+    if (!rect && !line && !(s->op & 4) && s->x0 == -144 && s->x1 == 144 && s->y0 == -64 && s->y1 == 56) {
+        g_scene = MAP;
+        return SCENE_EDGES;
+    }
+    if (g_scene == MAP) {
+        if (line && s->x0 == -144 && s->x1 == 144) return SCENE_EDGES;
+        if (line && s->x0 == s->x1 && s->y0 == -64 && s->y1 == 56) return MAP_LINE;
+        return layer >= MAP_COMPASS && s->x0 >= 88 ? RIGHT : KEEP;
+    }
+    if (!rect && !line && !(s->op & 4) && s->x0 <= -144 && s->x0 > -200 && s->x1 >= 144 && s->x1 < 200)
+        return SCENE_EDGES;   /* plain sky and floor behind the 3D place */
+    if (rect && (g_scene == PAINTED || (s->w == 144 && s->h == 120))) return ZOOM;
+    return KEEP;
+}
+
+/* Called with the first node of every drawing list, before it is sent. frame_list: the interface's, else the 3D one. */
+void taizo_widescreen_list(uint32_t ot, int frame_list) {
+    if (!psx_wide_prim_hook) return;
+    for (int i = 0; i < g_marks; i++) g_rule[g_marked[i]] = 0;
+    g_marks = 0;
+    uint32_t a = ot & 0x1FFFFCu;
+    int layer = 0, frame_pieces = 0;
+    g_scene = WORLD;
+    g_popups = 0;
+    g_box.layer = 0x7FFFFFFF;
+    for (int k = 0; k < 20000; k++) {
+        const uint32_t head = psx_read_word(0x80000000u | a);
+        const int len = (int)(head >> 24);
+        if (!len) layer++;
+        for (int i = 1; i <= len;) {
+            const uint32_t c = psx_read_word(0x80000000u | (a + 4u * (uint32_t)i)), op = c >> 24;
+            const int n = command_words(op);
+            if (op <= 0x01 || (op >= 0xE1 && op <= 0xE6)) { i++; continue; }
+            if (!n || i + n - 1 > len) break;
+            Shape s = {(int)op, 4096, 4096, -4096, -4096, 0, 0};
+            for (int v = 0, vi; (vi = vertex_word(op, v)) != 0; v++) {
+                const uint32_t p = psx_read_word(0x80000000u | (a + 4u * (uint32_t)(i + vi)));
+                if (sx(p) < s.x0) s.x0 = sx(p);
+                if (sx(p) > s.x1) s.x1 = sx(p);
+                if (sy(p) < s.y0) s.y0 = sy(p);
+                if (sy(p) > s.y1) s.y1 = sy(p);
+            }
+            if (op >= 0x60) {
+                const uint32_t size = op & 0x18 ? 0 : psx_read_word(0x80000000u | (a + 4u * (uint32_t)(i + n - 1)));
+                s.w = op & 0x18 ? ((op >> 3 & 3) == 3 ? 16 : (op >> 3 & 3) == 2 ? 8 : 1) : (int)(size & 0xFFFF);
+                s.h = op & 0x18 ? s.w : (int)(size >> 16);
+                s.x1 = s.x0 + s.w;
+                s.y1 = s.y0 + s.h;
+            }
+            if (frame_list && layer == 21 && op >= 0x60 && s.w == 16 && (s.x0 == 0 || s.x0 == 304)) frame_pieces++;
+            mark(a + 4u * (uint32_t)i, frame_list ? interface_rule(layer, a, &s) : scene_rule(layer, &s));
+            i += n;
+        }
+        if (head & 0x800000u) break;
+        a = head & 0x1FFFFCu;
+    }
+    if (frame_list) {
+        g_wide = frame_pieces >= 8;
+        g_ranges = 0;
+    }
+}
+
+static void keep_range(CPUState *cpu, int by) {
+    const uint32_t lo = psx_read_word(PACKET_NEXT) & 0x1FFFFFu;
+    func_override_call_original(cpu);
+    if (g_ranges < (int)(sizeof g_range / sizeof *g_range)) {
+        g_range[g_ranges].lo = lo;
+        g_range[g_ranges].hi = psx_read_word(PACKET_NEXT) & 0x1FFFFFu;
+        g_range[g_ranges++].by = by;
+    }
+}
+static int on_hud(CPUState *cpu) { keep_range(cpu, BY_HUD); return 1; }
+static int on_party(CPUState *cpu) { keep_range(cpu, BY_PARTY); return 1; }
+
+static int on_dialog(CPUState *cpu) { keep_range(cpu, BY_DIALOG); return 1; }
+
+static int is_wide(void) { return g_wide; }
+
+/* Every VBlank, not once at start: the runtime clears both when a session begins. */
+static void on_vblank(void) {
+    static int done;
+    psx_mod_set_world_scene_predicate(is_wide);
+    if (done) return;
+    done = 1;
+    psx_mod_set_fixed_display_aspect(16, 9);
+}
+
+/* Savestates made before this task: the runtime signs them with a hash of its sources (gpu.c among them), and
+ * patch_widescreen.py changed only how pictures are laid out. Used with 16:9 on or off. */
+#define STATE_LAYOUT_BEFORE_T083 0xE8DA1652u
+static int accept_state(uint32_t cookie) { return cookie == STATE_LAYOUT_BEFORE_T083; }
+
+__attribute__((constructor)) static void taizo_widescreen_register(void) {
+    psx_state_layout_hook = accept_state;
+    const char *on = getenv("TAIZO_WIDE");
+    if (!on || strcmp(on, "1") != 0) return;
+    psx_wide_prim_hook = on_prim;
+    mod_register_frame_hook(on_vblank);
+    func_override_add("taizo.wide.hud", HUD_DRAW, on_hud, 0);
+    func_override_add("taizo.wide.dialog", DIALOG_DRAW, on_dialog, 0);
+    func_override_add("taizo.wide.party", PARTY_DRAW, on_party, 0);
+}

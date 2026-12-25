@@ -59,6 +59,13 @@ static const char *const k_tr[][3] = {
     {"Resolução interna", "Internal resolution", "Resolución interna"},
     {"Janela", "Window", "Ventana"},
     {"Tela cheia", "Fullscreen", "Pantalla completa"},
+    {"Proporção da tela", "Aspect ratio", "Relación de aspecto"},
+    {"16:9 (mais cenário dos lados, sem esticar)", "16:9 (more scenery at the sides, no stretching)",
+     "16:9 (más escenario a los lados, sin estirar)"},
+    {"4:3 (original)", "4:3 (original)", "4:3 (original)"},
+    {"Em 16:9 o cenário, a moldura, os painéis e as mensagens ocupam a tela toda, com letras, personagens e inimigos na proporção original. Abertura, filmes e tela de título continuam em 4:3.",
+     "In 16:9 the scenery, frame, panels and messages fill the screen, with text, characters and enemies in their original proportions. The opening, movies and title screen stay in 4:3.",
+     "En 16:9 el escenario, el marco, los paneles y los mensajes ocupan toda la pantalla, con letras, personajes y enemigos en su proporción original. La introducción, las películas y la pantalla de título siguen en 4:3."},
     {"Taxa de quadros", "Frame rate", "Tasa de fotogramas"},
     {"V-Sync", "V-Sync", "V-Sync"},
     {"DLSS (NVIDIA RTX)", "DLSS (NVIDIA RTX)", "DLSS (NVIDIA RTX)"},
@@ -269,6 +276,7 @@ static const int k_nres = 11;
 static const char *const k_res_ui[] = {"", "1x - 320x240 (PS1)", "2x - 640x480", "3x - 960x720", "4x - 1280x960",
                                        "6x - 1920x1440", "8x - 2560x1920", "720p", "1080p", "1440p", "4K (2160p)"};
 static const char *const k_wins[] = {"1280x720", "1600x900", "1920x1080", "2560x1440", "3840x2160"};
+static const char *const k_aspect_ini[] = {"4:3", "16:9"};  // T083
 static const char *const k_dlss_ini[] = {"off", "dlaa"};  // DLAA only (user 2026-12-07)
 static const char *const k_api_ini[] = {"opengl", "d3d12", "d3d12native"};  // T075: 2 = native D3D12 renderer
 static const char *const k_fsr_mode_ini[] = {"native", "quality"};           // T075: native renderer FSR 3.1
@@ -283,6 +291,7 @@ static const char *const k_icon_ui[] = {"", "Xbox", "PlayStation 4", "PlayStatio
 
 struct Cfg {
     int lang = 0, res = 0, win = 2, fullscreen = 1, vsync = 1, dlss = 1, texfilter = 1, pgxp = 1;  // the game stays at 30: FG makes 60 (user 2026-12-24)
+    int wide = 1;         // T083: 1 = 16:9, 0 = 4:3 (original)
     int api = 1, fg = 1;  // T050: DirectX 12 presentation, DLSS Frame Generation 2x
     int reflex = 1;       // 0 off, 1 on, 2 on + boost
     int tech = -1;        // T072: 0 DLSS, 1 FSR, -1 = DLSS on an RTX card with its files, else FSR
@@ -323,6 +332,7 @@ static void load() {
         pick("launcher_lang", g.lang, langs, 3);
         pick("internal_resolution", g.res, k_res_ini, k_nres);
         pick("window", g.win, k_wins, 5);
+        pick("aspect_ratio", g.wide, k_aspect_ini, 2);
         pick("dlss", g.dlss, k_dlss_ini, 2);
         if (!strcmp(k, "dlss") && !strcmp(v, "quality")) g.dlss = 1;  // old setting: upscaling modes are gone
         pick("present_api", g.api, k_api_ini, 3);
@@ -356,6 +366,7 @@ static bool save() {
     fprintf(f, "launcher_lang=%s\ninternal_resolution=%s\nwindow=%s\nfullscreen=%d\nvsync=%d\ndlss=%s\n",
             langs[g.lang], k_res_ini[g.res], k_wins[g.win], g.fullscreen, g.vsync, k_dlss_ini[g.dlss]);
     fprintf(f, "present_api=%s\nframe_generation=%d\nreflex=%s\n", k_api_ini[g.api], g.fg, k_reflex_ini[g.reflex]);
+    fprintf(f, "aspect_ratio=%s\n", k_aspect_ini[g.wide]);
     if (g.tech >= 0) fprintf(f, "upscaler=%s\n", k_tech_ini[g.tech]);
     fprintf(f, "fsr_model=%s\nfsr_mode=%s\n", k_fsr_model_ini[g.fsr_model], k_fsr_mode_ini[g.fsr_mode]);
     fprintf(f, "disc_speed=%d\nfast_card=%d\nbattle_remix=%d\nfiend_music=%d\nalice_music=%d\n", k_disc_speed[g.disc_speed], g.fast_card, g.battle_remix, g.fiend_music, g.alice_music);
@@ -698,6 +709,7 @@ static bool launch() {
     SetEnvironmentVariableA("TAIZO_FSR_MODE", k_fsr_mode_ini[g.fsr_mode]);
     SetEnvironmentVariableA("TAIZO_DLSS_PRESET", "K");
     SetEnvironmentVariableA("TAIZO_DISC_SPEED", std::to_string(k_disc_speed[g.disc_speed]).c_str());
+    SetEnvironmentVariableA("TAIZO_WIDE", g.wide ? "1" : "0");  // T083
     SetEnvironmentVariableA("TAIZO_FAST_CARD", g.fast_card ? "on" : "off");
     SetEnvironmentVariableA("TAIZO_BATTLE_MUSIC", g.battle_remix ? "remix" : "original");
     SetEnvironmentVariableA("TAIZO_FIEND_MUSIC", g.fiend_music ? "nocturne" : "original");
@@ -743,6 +755,11 @@ static void tab_graphics() {
     for (int i = 1; i < k_nres; i++) res[i] = k_res_ui[i];
     ImGui::Combo(T("Resolução interna"), &g.res, res, k_nres);
     ImGui::Combo(T("Janela"), &g.win, k_wins, 5);
+    static const char *const ar[] = {"16:9 (mais cenário dos lados, sem esticar)", "4:3 (original)"};
+    int narrow = !g.wide;
+    combo("Proporção da tela", &narrow, ar, 2);
+    ImGui::SetItemTooltip("%s", T("Em 16:9 o cenário, a moldura, os painéis e as mensagens ocupam a tela toda, com letras, personagens e inimigos na proporção original. Abertura, filmes e tela de título continuam em 4:3."));
+    g.wide = !narrow;
     bool fs = g.fullscreen, vs = g.vsync, pg = g.pgxp;
     ImGui::Checkbox(T("Tela cheia"), &fs);
     ImGui::SameLine(200 * g_scale);

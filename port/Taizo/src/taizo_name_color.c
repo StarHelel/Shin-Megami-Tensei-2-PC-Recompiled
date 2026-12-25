@@ -26,6 +26,7 @@ void psx_write_half(uint32_t addr, uint16_t value);
 void psx_write_byte(uint32_t addr, uint8_t value);
 const uint16_t *gpu_get_vram(void);
 void taizo_cheats_frame(void);  /* taizo_cheats.c (T073) */
+void taizo_widescreen_list(uint32_t ot, int frame_list);  /* taizo_widescreen.c (T083); every list, not only the frame's */
 
 #define HERO_NAME   0x801FC905u  /* record 0 (0x801FC8A8) + 0x5D */
 #define ALIGNMENT   0x801FC8D6u
@@ -84,6 +85,7 @@ static void refresh_old_names(void) {
 
 /* Just before the frame is drawn: bring the palette entry up to date with an image upload at the head of the list. */
 static int on_draw(CPUState *cpu) {
+    taizo_widescreen_list(cpu->gpr[4], cpu->gpr[31] == DRAW_OTAG_FRAME_RA);
     if (cpu->gpr[31] != DRAW_OTAG_FRAME_RA) return 0;
     taizo_cheats_frame();
     const uint16_t *clut = gpu_get_vram() + CLUT_Y * 1024 + CLUT_X;
