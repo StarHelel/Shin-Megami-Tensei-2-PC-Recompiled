@@ -38,6 +38,8 @@ DLSS: **o instalador confere e baixa** o que faltar; a aba **Instalação** do l
 - Resolução interna de 1x (320×240) até 4K.
 - **Carregar e salvar mais rápido**: dados do disco em até 16x (8x por padrão; filmes e vozes ficam na velocidade
   original) e memory card sem a espera do PS1. Os dois podem ser desligados no launcher.
+- **Todos os inimigos visíveis, cada um com a sua barra de HP**: o original desenha um sprite por grupo de inimigos; aqui
+  cada inimigo tem o próprio sprite, com a barra e o HP atual acima.
 - **60 FPS pelo Frame Generation**: o jogo mantém os 30 FPS originais e o Frame Generation desenha um quadro entre cada
   dois. **NVIDIA DLSS** (DLAA, preset K forçado, + DLSS Frame Generation 2x, placas RTX) com **NVIDIA Reflex**
   (Ligado / Ligado + Boost), ou **AMD FSR** AA nativo + FSR Frame Generation nas outras placas.
