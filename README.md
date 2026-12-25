@@ -40,6 +40,7 @@ checks for and downloads** whatever is missing; the launcher's **Install** tab s
 - **Faster loading and saving**: disc data at up to 16x (8x by default; movies and voices keep their speed) and a memory
   card without the PS1's wait. Both can be turned off in the launcher.
 - **Every enemy visible, with its own HP bar**: the original draws one sprite per enemy group; here each enemy has its own
+- **The hero's name shows your alignment.** On every interface screen the name is blue for Law, red for Chaos and the original colour for Neutral, and it changes the moment your alignment does. Names inside messages and dialogue keep the text colour.
   sprite, with an HP bar and its current HP above it.
 - **60 FPS through Frame Generation**: the game keeps its original 30 FPS and Frame Generation draws one frame between
   every two. **NVIDIA DLSS** (DLAA, preset K forced, + DLSS Frame Generation 2x, RTX cards) with **NVIDIA Reflex**
