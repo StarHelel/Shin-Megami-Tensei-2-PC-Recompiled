@@ -2,7 +2,8 @@
  *
  * SMT2 draws one picture per enemy group (4 Zombie Dogs = one dog) and shows the count only as status icons at the
  * top of the view. Here the picture is drawn once per living enemy, side by side, and each enemy gets the party
- * panel's HP bar above its picture, with its current HP over the bar.
+ * panel's HP bar above its picture, with its current HP over the bar. Bosses have none:
+ * under 20% of their HP the picture itself glows red, slowly in and out (user 2026-12-28).
  *
  * Pictures: 0x8004DAA0(object, image) draws one picture object with whichever of the game's sprite routines fits it;
  * the objects are listed at 0x800F9DB4 (0-terminated): +0x14 image data, +0x1D visible, +0x1E/+0x20 position,
@@ -17,7 +18,9 @@
  *
  * The bars go to the lowest layer of the interface's ordering table: over the pictures, under every menu and message.
  * Host state is only what was measured of a picture's pixels; the guest gets no lasting change (savestate safe).
- * Always on, with no switch (user 2026-12-25: this is how the port plays, one of its improvements). */
+ * Always on, with no switch (user 2026-12-25: this is how the port plays, one of its improvements); the bosses' glow
+ * too (user 2026-12-28). */
+#include <math.h>
 #include <stdint.h>
 
 #include "cpu_state.h"
@@ -46,6 +49,8 @@ const uint16_t *gpu_get_vram(void);
 
 #define FIRST_ENEMY 14
 #define MAX_ENEMIES 8
+#define GLOW_FRAMES 48          /* one glow of a dying boss: 1.6 s at the game's 30 FPS */
+#define FIRST_BOSS 256          /* 0x8006EF98: an id of 256 or more makes it a boss battle (0x801D178C); fiends too */
 #define MAX_PICTURES 8
 #define VIEW_LEFT 16
 #define VIEW_W 288
@@ -98,7 +103,21 @@ static void measure(Shape *s, int ox, int oy) {
     s->known = 1;
 }
 
+/* The red of a boss about to fall, 0 to 1. The picture's colour goes with every sprite as three words r, g, b. */
+static float g_red;
+static unsigned g_frame;
+
+static void redden(uint32_t rgb) {
+    if (g_red <= 0.0f) return;
+    const float r = (float)(psx_read_word(rgb) & 255u);
+    const float up = r * 1.5f > 255.0f ? 255.0f : r * 1.5f;
+    psx_write_word(rgb, (uint32_t)(r + (up - r) * g_red));
+    for (uint32_t i = 4; i <= 8; i += 4)
+        psx_write_word(rgb + i, (uint32_t)((float)(psx_read_word(rgb + i) & 255u) * (1.0f - 0.6f * g_red)));
+}
+
 static int on_sprite_3d(CPUState *cpu) {
+    redden(cpu->gpr[29] + 0x28);
     if (!g_cap.on || g_cap.n >= 4) return 0;
     const uint32_t sp = cpu->gpr[29], tp = psx_read_word(sp + 0x14);
     const int i = g_cap.n++;
@@ -111,6 +130,7 @@ static int on_sprite_3d(CPUState *cpu) {
 }
 
 static int on_sprite_ui(CPUState *cpu) {
+    redden(cpu->gpr[29] + 0x18);
     if (!g_cap.on || g_cap.n >= 4) return 0;
     const uint32_t sp = cpu->gpr[29], tp = psx_read_word(sp + 0x24), cl = psx_read_word(sp + 0x28);
     const int i = g_cap.n++;
@@ -194,6 +214,17 @@ static int slot_dx(const Layout *L, int g, int slot) {
     return VIEW_LEFT + VIEW_W / 2 + off - (s16(L->pic[g] + 0x1E) + (s->known ? s->centre : 64));
 }
 
+static float boss_red(const Layout *L, int slot) {
+    for (int e = 0; e < MAX_ENEMIES; e++) {
+        if (L->slot_of[e] != slot || L->id[L->group_of[e]] < FIRST_BOSS) continue;
+        const uint32_t r = RECORDS + (uint32_t)(FIRST_ENEMY + e) * 0x70u;
+        const uint32_t hp = psx_read_half(r + 0x10), maxhp = psx_read_half(r + 0x12);
+        if (!hp || hp * 5u >= maxhp) return 0.0f;
+        return 0.5f - 0.5f * cosf((float)(g_frame % GLOW_FRAMES) * (6.2831853f / GLOW_FRAMES));
+    }
+    return 0.0f;
+}
+
 /* ---- the copies ------------------------------------------------------------------------------------------------- */
 static int on_picture(CPUState *cpu) {
     static int inside;
@@ -219,10 +250,12 @@ static int on_picture(CPUState *cpu) {
         const int dx = L.n > 1 ? slot_dx(&L, g, L.first[g] + k) : 0;
         psx_write_half(obj + 0x26, (uint16_t)(off + dx));
         g_cap.on = k == 0; g_cap.n = 0;
+        g_red = boss_red(&L, L.first[g] + k);
         psx_mod_call_guest_uncharged(cpu, PICTURE_DRAW, PICTURE_DRAW_RA, obj, image, 0, 0, 0, 0);
         if (k == 0) { g_cap.on = 0; measure(s, s16(obj + 0x1E) + off + dx, s16(obj + 0x20) + s16(obj + 0x28)); }
     }
     inside = 0;
+    g_red = 0.0f;
     psx_write_half(obj + 0x26, (uint16_t)off);
     return 1;
 }
@@ -278,6 +311,7 @@ static void draw_bar(int cx, int by, int bw, int hp, int maxhp) {
 
 static int on_icons(CPUState *cpu) {
     func_override_call_original(cpu);
+    g_frame++;
     if (!in_battle() || !psx_read_half(ICONS_SHOWN)) return 1;
     Layout L;
     layout_get(&L);
@@ -288,6 +322,7 @@ static int on_icons(CPUState *cpu) {
         const int slot = L.slot_of[e], g = L.group_of[e];
         const uint32_t ic = ICONS + (uint32_t)e * 0x1Cu;
         if (slot < 0 || !L.pic[g] || psx_read_half(ic + 0x10) == 1) continue;
+        if (L.id[g] >= FIRST_BOSS) continue;  /* it glows instead */
         const int iy = (int)psx_read_word(ic + 4);
         if (iy <= 0 || iy > 17) continue;  /* the icon has not settled yet */
         const Shape *s = &g_shape[L.shape[g]];

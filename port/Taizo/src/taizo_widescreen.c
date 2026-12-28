@@ -34,6 +34,9 @@
 #define MOON_LO     0x0F0B00u   /* the moon's picture (fixed packets) */
 #define MOON_HI     0x0F0D00u
 
+#define GAME_MODE    0x801FD8FCu /* word: 5 and 9 = battle */
+#define BATTLE_ICONS 0x801CD38Cu /* word: the enemies' status icons exist */
+
 #define SIDE   53               /* pixels gained on each side */
 #define VIEW_W 288              /* the 3D view, x 16..304, and its width in 16:9 */
 #define WIDE_W (VIEW_W + 2 * SIDE)
@@ -241,12 +244,24 @@ static int interface_rule(int layer, uint32_t node, const Shape *s) {
 }
 
 enum { WORLD, PAINTED, MAP };
-static int g_scene;
+static int g_scene, g_battle;
+
+/* From the first frame of a battle, before its status icons exist, to the last one with an enemy on it. */
+static int in_battle(void) {
+    const uint32_t mode = psx_read_word(GAME_MODE);
+    return mode == 5 || mode == 9 || psx_read_word(BATTLE_ICONS) != 0;
+}
 
 /* The other list, its origin in the middle of the view: the 3D place, a painted place, or the map. */
 static int scene_rule(int layer, const Shape *s) {
     const int rect = s->op >= 0x60, line = s->op >= 0x40 && !rect;
-    if (rect && s->x0 == -146 && s->w == 256) g_scene = PAINTED;
+    if (g_battle) {
+        /* The painted place behind a battle gets the zoom (by its size: hits shake it). Demons and magic keep their
+         * own size and place, the ones the HP bars and the 3D places' battles go by (T087). */
+        if (rect && s->h == 124 && (s->w == 256 || s->w == 36)) return ZOOM;
+    } else if (rect && s->x0 == -146 && s->w == 256) {
+        g_scene = PAINTED;
+    }
     if (!rect && !line && !(s->op & 4) && s->x0 == -144 && s->x1 == 144 && s->y0 == -64 && s->y1 == 56) {
         g_scene = MAP;
         return SCENE_EDGES;
@@ -270,6 +285,7 @@ void taizo_widescreen_list(uint32_t ot, int frame_list) {
     uint32_t a = ot & 0x1FFFFCu;
     int layer = 0, frame_pieces = 0;
     g_scene = WORLD;
+    g_battle = !frame_list && in_battle();
     g_popups = 0;
     g_box.layer = 0x7FFFFFFF;
     for (int k = 0; k < 20000; k++) {

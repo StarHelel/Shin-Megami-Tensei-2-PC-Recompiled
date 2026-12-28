@@ -44,7 +44,7 @@ checks for and downloads** whatever is missing; the launcher's **Install** tab s
 - **Faster loading and saving**: disc data at up to 16x (8x by default; movies and voices keep their speed) and a memory
   card without the PS1's wait. Both can be turned off in the launcher.
 - **Every enemy visible, with its own HP bar**: the original draws one sprite per enemy group; here each enemy has its own
-  sprite, with an HP bar and its current HP above it.
+  sprite, with an HP bar and its current HP above it. Bosses have no bar: under 20% HP they glow red, softly.
 - **The hero's name shows your alignment.** On every interface screen the name is blue for Law, red for Chaos and the original colour for Neutral, and it changes the moment your alignment does. Names inside messages and dialogue keep the text colour.
 - **60 FPS through Frame Generation**: the game keeps its original 30 FPS and Frame Generation draws one frame between
   every two. **NVIDIA DLSS** (DLAA, preset K forced, + DLSS Frame Generation 2x, RTX cards) with **NVIDIA Reflex**
@@ -65,6 +65,7 @@ All off by default. They take effect the next time the game starts.
 | 5 attribute points per level | Each level of the hero and the heroine gives 5 points to spend instead of 1 |
 | Guaranteed enemy drops | Every enemy that carries an item always drops it (the victory message names only the last one). Virtual Space battles still give no items, as in the original game |
 | Guaranteed fiends | The 30 places where a fiend can appear (Alice, Ghost Q, Sage of Time, Hell Biker or Matador) always have one |
+| Guaranteed recruitment | Talk to a demon that can be recruited and it always joins, asking for nothing. Demons above the hero's level or of the opposite alignment still refuse, as in the original game. With a full roster the game asks which demon to dismiss. Demons you already have, demons that never join in the original game and story battles stay as they are |
 | Battle XP | Multiplies the XP you earn: 3x, 5x, 10x, 16x, 99x, 255x or 9999x (EXP still stops at 1,676,500; the message shows at most 65,535) |
 
 ## Replacement battle music (optional)

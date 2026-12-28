@@ -43,7 +43,7 @@ DLSS: **o instalador confere e baixa** o que faltar; a aba **Instalação** do l
 - **Carregar e salvar mais rápido**: dados do disco em até 16x (8x por padrão; filmes e vozes ficam na velocidade
   original) e memory card sem a espera do PS1. Os dois podem ser desligados no launcher.
 - **Todos os inimigos visíveis, cada um com a sua barra de HP**: o original desenha um sprite por grupo de inimigos; aqui
-  cada inimigo tem o próprio sprite, com a barra e o HP atual acima.
+  cada inimigo tem o próprio sprite, com a barra e o HP atual acima. Chefes não têm barra: com menos de 20% do HP, piscam em vermelho de forma suave.
 - **O nome do herói mostra o alinhamento.** Em todas as telas da interface o nome fica azul em Law, vermelho em Chaos e na cor original em Neutral, e muda na hora em que o alinhamento muda. Nas mensagens e nos diálogos o nome continua na cor do texto.
 - **60 FPS pelo Frame Generation**: o jogo mantém os 30 FPS originais e o Frame Generation desenha um quadro entre cada
   dois. **NVIDIA DLSS** (DLAA, preset K forçado, + DLSS Frame Generation 2x, placas RTX) com **NVIDIA Reflex**
@@ -64,6 +64,7 @@ Todos vêm desligados. Valem a partir da próxima vez que o jogo for aberto.
 | 5 pontos de atributo por nível | Cada nível do herói e da heroína dá 5 pontos para distribuir, em vez de 1 |
 | Drops de inimigos garantidos | Todo inimigo que tem um item sempre o deixa ao morrer (a mensagem da vitória cita só o último). As lutas do Virtual Space continuam sem dar itens, como no jogo original |
 | Fiends garantidos | Os 30 lugares onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um |
+| Recrutamento garantido | Converse com um demônio recrutável e ele sempre entra no grupo, sem pedir nada. Demônios de nível acima do herói ou de alinhamento oposto continuam recusando, como no jogo original. Com a lista cheia, o jogo pergunta quem dispensar. Demônios que você já tem, os que nunca entram no jogo original e as lutas da história continuam iguais |
 | XP ganho em batalhas | Multiplica o XP: 3x, 5x, 10x, 16x, 99x, 255x ou 9999x (a EXP continua parando em 1.676.500; a mensagem mostra no máximo 65.535) |
 
 ## Outras músicas de batalha (opcional)

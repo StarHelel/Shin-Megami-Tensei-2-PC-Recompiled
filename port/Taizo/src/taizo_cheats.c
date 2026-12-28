@@ -1,4 +1,4 @@
-/* [TAIZO] T073 — cheats (user 2026-12-25: the same ones as Kongo, SMT1), switched on from the launcher's Cheats tab
+/* [TAIZO] T073 — cheats (user 2026-12-25: the same ones as Kongo, SMT1; 8 is T088), switched on from the launcher's Cheats tab
  * (environment variables). All off by default.
  *
  * Game data (found 2026-12-25 from the code that touches it):
@@ -29,6 +29,14 @@
  *                         as demon id - 256 (0 = none). Story flag 0xD8 makes the game itself skip the first two rolls
  *                         and never answer "none", so it is set just for the call; which of the five comes is still the
  *                         game's draw (Alice half of the time).
+ * 8. TAIZO_CHEAT_RECRUIT=1 (T088, user 2026-12-28) Talking always recruits. 0x8007D348 starts a talk by giving
+ *                         0x800574EC the first instruction of a dialogue script (interpreter 0x8007D864, state word
+ *                         0x801FC378); every family's talk that goes well ends in the same piece, 0x800FCFA8: level
+ *                         (instruction 0x30), alignment (0x25), full roster (0x26: the game offers to dismiss a demon),
+ *                         "I am ...", joins (0x06). The cheat starts there. A demon above the hero's level or of the
+ *                         opposite alignment gets the game's own talk, and refuses (user 2026-12-28). As in the game: battles where nobody listens (the story's among them) are refused before 0x8007D348, a
+ *                         demon already in the roster only says goodbye, and families 8 and up (the ones that
+ *                         only growl, threaten or beep) have no way to join.
  */
 #include <stdint.h>
 #include <stdlib.h>
@@ -81,6 +89,19 @@ void psx_write_half(uint32_t addr, uint16_t value);
 #define FLAG_ROLLED    0xC4u
 #define FLAG_ALWAYS    0xD8u
 #define SET_FLAG       0x80066FC0u  /* (flag, flags) */
+
+#define TALK_START     0x8007D348u
+#define TALK_CUT_IN    0x8007D7D8u  /* 1: one of the party's demons speaks to its own kind instead */
+#define SCRIPT_START   0x800574ECu  /* (first instruction) */
+#define SCRIPT_PC      0x801D15E8u  /* while an instruction runs */
+#define TALK_STATE     0x801FC378u
+#define TALK_OUTRIGHT  0x2Fu        /* the state of a talk without the opening "Friendly / Intimidating" */
+#define TALK_DEMON     0x801FC348u  /* half */
+#define DEMON_LEVEL    0x801046DEu  /* + id * 32 */
+#define DEMON_ALIGN    0x801046E9u  /* + id * 32 */
+#define DEMON_FAMILY   0x801046FDu  /* + id * 32, high 4 bits */
+#define FIRST_WILD     8u
+#define JOIN           0x800FCFA8u
 
 static int g_macca, g_points, g_mag, g_drops;
 static uint32_t g_xp = 1;
@@ -164,6 +185,42 @@ static int fiend_roll(CPUState *cpu) {
     return 1;
 }
 
+static int recruitable(void) {
+    const uint32_t id = psx_read_half(TALK_DEMON);
+    if (id >= 256 || psx_read_byte(DEMON_FAMILY + id * 32) >> 4 >= FIRST_WILD) return 0;
+    /* the hero's level, and law (below 0x70) against chaos (0x90 and up): as the instructions 0x30 and 0x25 check */
+    if (psx_read_byte(DEMON_LEVEL + id * 32) > psx_read_half(RECORDS + 0x0E)) return 0;
+    const uint32_t hero = psx_read_half(RECORDS + 0x2E) >> 8, demon = psx_read_byte(DEMON_ALIGN + id * 32);
+    if ((demon < 0x70 && hero >= 0x90) || (demon >= 0x90 && hero < 0x70)) return 0;
+    for (uint32_t i = 2; i < 14; i++) {  /* already in the roster */
+        const uint32_t r = RECORDS + i * RECORD_SIZE;
+        if ((psx_read_half(r + 4) & 0x8000u) && psx_read_half(r + 8) == id) return 0;
+    }
+    return 1;
+}
+
+static int g_talk;  /* inside TALK_START */
+static int talk_start(CPUState *cpu) {
+    g_talk = 1;
+    func_override_call_original(cpu);
+    g_talk = 0;
+    return 1;
+}
+
+static int talk_cut_in(CPUState *cpu) {
+    if (!recruitable()) return 0;
+    cpu->gpr[2] = 0;
+    return 1;
+}
+
+static int script_start(CPUState *cpu) {
+    if (g_talk && recruitable()) {
+        cpu->gpr[4] = JOIN;
+        psx_write_word(TALK_STATE, TALK_OUTRIGHT);
+    }
+    return 0;  /* the original runs */
+}
+
 static int env_on(const char *n) {
     const char *v = getenv(n);
     return v && *v && *v != '0';
@@ -188,4 +245,9 @@ __attribute__((constructor)) static void taizo_cheats_register(void) {
     g_drops = env_on("TAIZO_CHEAT_DROPS");
     if (g_drops) func_override_add("taizo.cheat.drops", GAME_RAND, game_rand, 0);
     if (env_on("TAIZO_CHEAT_FIENDS")) func_override_add("taizo.cheat.fiends", FIEND_ROLL, fiend_roll, 0);
+    if (env_on("TAIZO_CHEAT_RECRUIT")) {
+        func_override_add("taizo.cheat.talk", TALK_START, talk_start, 0);
+        func_override_add("taizo.cheat.talk_cut_in", TALK_CUT_IN, talk_cut_in, 0);
+        func_override_add("taizo.cheat.talk_script", SCRIPT_START, script_start, 0);
+    }
 }

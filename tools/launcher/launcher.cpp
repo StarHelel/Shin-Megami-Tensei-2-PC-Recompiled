@@ -47,6 +47,10 @@ static const char *const k_tr[][3] = {
     {"Todo inimigo que tem um item sempre o deixa ao morrer, e a Magic Stone / Jewel também sai sempre.",
      "Every enemy that carries an item always drops it, and the Magic Stone / Jewel always drops too.",
      "Todo enemigo que lleva un objeto siempre lo suelta, y la Magic Stone / Jewel también sale siempre."},
+    {"Recrutamento garantido", "Guaranteed recruitment", "Reclutamiento garantizado"},
+    {"Conversar (Talk) com um demônio recrutável sempre o traz para o grupo, sem pedir nada. Nível acima do seu ou alinhamento oposto: ele recusa, como no jogo.",
+     "Talking to a demon that can be recruited always brings it into the party, asking for nothing. Above your level or of the opposite alignment: it refuses, as in the game.",
+     "Hablar (Talk) con un demonio reclutable siempre lo trae al grupo, sin pedir nada. Nivel superior al tuyo o alineamiento opuesto: se niega, como en el juego."},
     {"Fiends garantidos", "Guaranteed fiends", "Fiends garantizados"},
     {"Os 30 lugares do mapa onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um.",
      "The 30 places on the map where a fiend can appear (Alice, Ghost Q, Sage of Time, Hell Biker or Matador) always have one.",
@@ -303,7 +307,7 @@ struct Cfg {
     int fiend_music = 1;  // T080: 0 original, 1 "Fiend" from Nocturne
     int alice_music = 1;  // T081: 0 original, 1 Triple Mix
     int fast_card = 1;    // T078: no waiting for the memory card
-    int cheat_align = 0, cheat_macca = 0, cheat_mag = 0, cheat_xp = 0, cheat_points = 0, cheat_drops = 0, cheat_fiends = 0;  // T073 (cheat_xp: index in k_xp_mult)
+    int cheat_align = 0, cheat_macca = 0, cheat_mag = 0, cheat_xp = 0, cheat_points = 0, cheat_drops = 0, cheat_fiends = 0, cheat_recruit = 0;  // T073 (cheat_xp: index in k_xp_mult)
     std::string disc;
 };
 static Cfg g;
@@ -348,7 +352,7 @@ static void load() {
         num("fast_card", g.fast_card);
         num("battle_remix", g.battle_remix); num("fiend_music", g.fiend_music); num("alice_music", g.alice_music);
         num("cheat_alignment_lock", g.cheat_align); num("cheat_macca", g.cheat_macca); num("cheat_magnetite", g.cheat_mag);
-        num("cheat_level_points", g.cheat_points); num("cheat_drops", g.cheat_drops); num("cheat_fiends", g.cheat_fiends);
+        num("cheat_level_points", g.cheat_points); num("cheat_drops", g.cheat_drops); num("cheat_fiends", g.cheat_fiends); num("cheat_recruit", g.cheat_recruit);
         if (!strcmp(k, "cheat_exp_multiplier"))
             for (int i = 0; i < 8; i++) if (atoi(v) == k_xp_mult[i]) g.cheat_xp = i;
         if (!strcmp(k, "disc_speed"))
@@ -371,8 +375,8 @@ static bool save() {
     fprintf(f, "fsr_model=%s\nfsr_mode=%s\n", k_fsr_model_ini[g.fsr_model], k_fsr_mode_ini[g.fsr_mode]);
     fprintf(f, "disc_speed=%d\nfast_card=%d\nbattle_remix=%d\nfiend_music=%d\nalice_music=%d\n", k_disc_speed[g.disc_speed], g.fast_card, g.battle_remix, g.fiend_music, g.alice_music);
     fprintf(f, "cheat_alignment_lock=%d\ncheat_macca=%d\ncheat_magnetite=%d\ncheat_exp_multiplier=%d\ncheat_level_points=%d\n"
-               "cheat_drops=%d\ncheat_fiends=%d\n",
-            g.cheat_align, g.cheat_macca, g.cheat_mag, k_xp_mult[g.cheat_xp], g.cheat_points, g.cheat_drops, g.cheat_fiends);
+               "cheat_drops=%d\ncheat_fiends=%d\ncheat_recruit=%d\n",
+            g.cheat_align, g.cheat_macca, g.cheat_mag, k_xp_mult[g.cheat_xp], g.cheat_points, g.cheat_drops, g.cheat_fiends, g.cheat_recruit);
     fprintf(f, "texture_filtering=%s\npgxp=%d\nbutton_icons=%s\nconfirm_west=%d\nvolume=%d\nspu_hq=%d\nstick_deadzone=%d\ndisc=%s\n",
             k_tex_ini[g.texfilter], g.pgxp, k_icon_ini[g.icons], g.confirm_west, g.volume, g.spu_hq, g.stick_dz, g.disc.c_str());
     fclose(f);
@@ -720,6 +724,7 @@ static bool launch() {
     SetEnvironmentVariableA("TAIZO_CHEAT_POINTS", g.cheat_points ? "1" : "0");
     SetEnvironmentVariableA("TAIZO_CHEAT_DROPS", g.cheat_drops ? "1" : "0");
     SetEnvironmentVariableA("TAIZO_CHEAT_FIENDS", g.cheat_fiends ? "1" : "0");
+    SetEnvironmentVariableA("TAIZO_CHEAT_RECRUIT", g.cheat_recruit ? "1" : "0");
     SetEnvironmentVariableA("TAIZO_CHEAT_XP", std::to_string(k_xp_mult[g.cheat_xp]).c_str());
     SetEnvironmentVariableA("TAIZO_BUTTON_ICONS", k_icon_ini[g.icons]);
     SetEnvironmentVariableA("TAIZO_CONFIRM_WEST", g.confirm_west ? "1" : "0");
@@ -919,6 +924,8 @@ static void tab_cheats() {  // T073 (taizo_cheats.c)
               "Todo inimigo que tem um item sempre o deixa ao morrer, e a Magic Stone / Jewel também sai sempre.");
     cheat_box("Fiends garantidos", &g.cheat_fiends,
               "Os 30 lugares do mapa onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um.");
+    cheat_box("Recrutamento garantido", &g.cheat_recruit,
+              "Conversar (Talk) com um demônio recrutável sempre o traz para o grupo, sem pedir nada. Nível acima do seu ou alinhamento oposto: ele recusa, como no jogo.");
     ImGui::PushItemWidth(380 * g_scale);
     const char *xp[8] = {T("Normal (1x)"), "3x", "5x", "10x", "16x", "99x", "255x", "9999x"};
     ImGui::Combo(T("XP ganho em batalhas"), &g.cheat_xp, xp, 8);
