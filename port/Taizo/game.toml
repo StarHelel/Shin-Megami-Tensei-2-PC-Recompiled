@@ -34,6 +34,38 @@ seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
 
+# [TAIZO] T089: the game cuts Macca at 999 999 wherever it is earned. Selector 1 of group 1 makes that 9 999 999
+# (0x98967F), and starts the shop's two numbers one digit (8 pixels) earlier; taizo_cheats.c picks it only with the Macca cheat on. Off = the original instructions.
+[mod_immediate]
+sites = [
+  { address = "0x80044F58", expected = "0x3C04000F", group = 1, values = [0x0098] },  # the sell list: can this item be sold
+  { address = "0x80044F64", expected = "0x3484423F", group = 1, values = [0x967F] },
+  { address = "0x8005B684", expected = "0x3C04000F", group = 1, values = [0x0098] },  # a script gives Macca: the test
+  { address = "0x8005B688", expected = "0x3484423F", group = 1, values = [0x967F] },
+  { address = "0x8005B6C4", expected = "0x3C02000F", group = 1, values = [0x0098] },  # the same: the new value
+  { address = "0x8005B6C8", expected = "0x3442423F", group = 1, values = [0x967F] },
+  { address = "0x80062E68", expected = "0x3C02000F", group = 1, values = [0x0098] },  # Macca + n (0x80062E40): the test
+  { address = "0x80062E6C", expected = "0x3442423E", group = 1, values = [0x967E] },
+  { address = "0x80062E78", expected = "0x3C02000F", group = 1, values = [0x0098] },  # the same: the new value
+  { address = "0x80062E7C", expected = "0x3442423F", group = 1, values = [0x967F] },
+  { address = "0x80071EE0", expected = "0x3C04000F", group = 1, values = [0x0098] },  # battle reward
+  { address = "0x80071EF0", expected = "0x3484423F", group = 1, values = [0x967F] },
+  { address = "0x80095024", expected = "0x3C02000F", group = 1, values = [0x0098] },  # the shop's total: the test
+  { address = "0x80095028", expected = "0x3442423F", group = 1, values = [0x967F] },
+  { address = "0x80095040", expected = "0x3C10000F", group = 1, values = [0x0098] },  # the same: the value shown
+  { address = "0x80095044", expected = "0x3610423F", group = 1, values = [0x967F] },
+  { address = "0x80097ADC", expected = "0x3C02000F", group = 1, values = [0x0098] },  # the shop buys an item: room for one more
+  { address = "0x80097AEC", expected = "0x3442423E", group = 1, values = [0x967E] },
+  { address = "0x80097D58", expected = "0x3C04000F", group = 1, values = [0x0098] },  # the same: the quantity, the test
+  { address = "0x80097D60", expected = "0x3484423F", group = 1, values = [0x967F] },
+  { address = "0x80097D98", expected = "0x3C04000F", group = 1, values = [0x0098] },  # the same: the quantity, the loop
+  { address = "0x80097D9C", expected = "0x3484423F", group = 1, values = [0x967F] },
+  { address = "0x80098090", expected = "0x3C04000F", group = 1, values = [0x0098] },  # the same: the total paid
+  { address = "0x80098094", expected = "0x3484423F", group = 1, values = [0x967F] },
+  { address = "0x80094E2C", expected = "0x2405001C", group = 1, values = [0x0014] },  # shop window, Macca: x
+  { address = "0x800950A8", expected = "0x2405001C", group = 1, values = [0x0014] },  # shop window, total: x
+]
+
 [runtime]
 window_title = "Shin Megami Tensei II"
 memcard_dir = "saves"

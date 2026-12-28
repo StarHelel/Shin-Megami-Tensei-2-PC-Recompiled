@@ -59,7 +59,7 @@ Todos vêm desligados. Valem a partir da próxima vez que o jogo for aberto.
 | Cheat | O que faz |
 |---|---|
 | Travar alinhamento | Os pontos de alinhamento ganhos não mudam o alinhamento atual (Law / Neutral / Chaos) |
-| Dinheiro 999.999 | O dinheiro vira 999.999 ao começar ou carregar um jogo; gastar funciona normalmente |
+| Dinheiro 9.999.999 | O dinheiro vira 9.999.999 ao começar ou carregar um jogo; gastar funciona normalmente |
 | Magnetita 9.999 (travada) | A magnetita fica sempre em 9.999 |
 | 5 pontos de atributo por nível | Cada nível do herói e da heroína dá 5 pontos para distribuir, em vez de 1 |
 | Drops de inimigos garantidos | Todo inimigo que tem um item sempre o deixa ao morrer (a mensagem da vitória cita só o último). As lutas do Virtual Space continuam sem dar itens, como no jogo original |

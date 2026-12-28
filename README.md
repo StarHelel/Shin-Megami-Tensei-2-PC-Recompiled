@@ -60,7 +60,7 @@ All off by default. They take effect the next time the game starts.
 | Cheat | What it does |
 |---|---|
 | Lock alignment | Alignment points you earn don't change your current alignment (Law / Neutral / Chaos) |
-| Money 999,999 | Money becomes 999,999 when you start or load a game; spending works normally |
+| Money 9,999,999 | Money becomes 9,999,999 when you start or load a game; spending works normally |
 | Magnetite 9,999 (locked) | Magnetite stays at 9,999 |
 | 5 attribute points per level | Each level of the hero and the heroine gives 5 points to spend instead of 1 |
 | Guaranteed enemy drops | Every enemy that carries an item always drops it (the victory message names only the last one). Virtual Space battles still give no items, as in the original game |

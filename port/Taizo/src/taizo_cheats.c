@@ -9,7 +9,8 @@
  *
  * 1. TAIZO_CHEAT_ALIGN=1  Alignment lock: the two routines that add alignment points (0x801FB168 toward Chaos,
  *                         0x801FB1D0 toward Law) do nothing. Story events that set the alignment outright still work.
- * 2. TAIZO_CHEAT_MACCA=1  Macca set to 999 999 after a save is unpacked (0x80027008), after a savestate, and in a new
+ * 2. TAIZO_CHEAT_MACCA=1  Macca set to 9 999 999 (T089, user 2026-12-28; the game stops at 999 999, so the cheat
+ *                         also raises that limit: [mod_immediate] in game.toml) after a save is unpacked (0x80027008), after a savestate, and in a new
  *                         game (0x800180A8 resets the play clock, 0x8002935C returning to 0x8001818C, and then the
  *                         party; the opening script takes all Macca a few frames later, so a
  *                         zero is replaced for the first 10 seconds). Spending works normally.
@@ -34,21 +35,24 @@
  *                         0x801FC378); every family's talk that goes well ends in the same piece, 0x800FCFA8: level
  *                         (instruction 0x30), alignment (0x25), full roster (0x26: the game offers to dismiss a demon),
  *                         "I am ...", joins (0x06). The cheat starts there. A demon above the hero's level or of the
- *                         opposite alignment gets the game's own talk, and refuses (user 2026-12-28). As in the game: battles where nobody listens (the story's among them) are refused before 0x8007D348, a
- *                         demon already in the roster only says goodbye, and families 8 and up (the ones that
+ *                         opposite alignment gets the game's own talk, and refuses (user 2026-12-28). As in the game:
+ *                         battles where nobody listens (the story's among them) are refused before 0x8007D348, a demon already in the roster only says goodbye, and families 8 and up (the ones that
  *                         only growl, threaten or beep) have no way to join.
  */
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "cpu_state.h"
 #include "func_override.h"
+#include "mod_immediate.h"
 #include "mod_plugins.h"
 #include "savestate.h"
 
 uint32_t psx_read_word(uint32_t addr);
 uint16_t psx_read_half(uint32_t addr);
 uint8_t psx_read_byte(uint32_t addr);
+void psx_write_byte(uint32_t addr, uint8_t value);
 void psx_write_word(uint32_t addr, uint32_t value);
 void psx_write_half(uint32_t addr, uint16_t value);
 
@@ -56,7 +60,9 @@ void psx_write_half(uint32_t addr, uint16_t value);
 #define RECORD_SIZE    0x70u
 #define MACCA          0x801FC354u
 #define MAGNETITE      0x801FC358u
-#define MACCA_VALUE    999999u
+#define MACCA_VALUE    9999999u
+#define MACCA_LIMIT    999999u      /* the game's own; above it, without the raised limits, the shop miscounts */
+#define MACCA_GROUP    1u           /* game.toml [mod_immediate] */
 #define MAG_VALUE      9999u
 #define ALIGN_CHAOS    0x801FB168u
 #define ALIGN_LAW      0x801FB1D0u
@@ -120,9 +126,42 @@ static int unpack_save(CPUState *cpu) {
     return 1;
 }
 
+/* The numbers are printed with room for 6 digits; the 7th takes one of the spaces before them. A savestate keeps the
+ * texts, so they also go back when the cheat is off (the shop's then has the original x: game.toml). */
+static void macca_width(int seven) {
+    static const struct { uint32_t at; const char *text[2]; } T[] = {
+        {0x80011788u, {"^  %6d", "^ %7d"}},  /* exploring and menus */
+        {0x80014C64u, {"^  %6d", "^ %7d"}},  /* healing */
+        {0x80015EC8u, {"%6d", "%7d"}},        /* shops */
+    };
+    for (unsigned i = 0; i < sizeof T / sizeof *T; i++) {
+        const char *want = T[i].text[seven], *other = T[i].text[!seven];
+        unsigned k = 0;
+        while (other[k] && psx_read_byte(T[i].at + k) == (uint8_t)other[k]) k++;
+        if (other[k] || psx_read_byte(T[i].at + k)) continue;  /* already done, or not this text */
+        k = 0;
+        do psx_write_byte(T[i].at + k, (uint8_t)want[k]); while (want[k++]);
+    }
+}
+
+static void macca_limit(void) {
+    if (psx_mod_immediate_selector(MACCA_GROUP)) return;
+    psx_mod_immediate_begin_activation();
+    const int ok = psx_mod_set_immediate_selector(MACCA_GROUP, 1);
+    psx_mod_immediate_end_activation();
+    if (!ok) {
+        fprintf(stderr, "taizo: Macca cheat: the raised limit is missing from this build (generate the game again)\n");
+        exit(1);
+    }
+}
+
 /* Called once per drawn frame (taizo_name_color.c). */
 void taizo_cheats_frame(void) {
+    macca_width(g_macca);
+    if (!g_macca && psx_read_word(MACCA) > MACCA_LIMIT && psx_read_word(MACCA) <= MACCA_VALUE)
+        psx_write_word(MACCA, MACCA_LIMIT);  /* a save made with the cheat */
     if (g_macca) {
+        macca_limit();
         if (g_new_game && g_new_game-- && !psx_read_word(MACCA)) psx_write_word(MACCA, MACCA_VALUE);
         static uint32_t seen;
         PSXSavestateStatus st;

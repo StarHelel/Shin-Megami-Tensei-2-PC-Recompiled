@@ -31,10 +31,10 @@ static const char *const k_tr[][3] = {
     {"Os pontos de alinhamento ganhos não mudam o alinhamento atual (Law / Neutral / Chaos).",
      "Alignment points you earn do not change your current alignment (Law / Neutral / Chaos).",
      "Los puntos de alineamiento ganados no cambian el alineamiento actual (Law / Neutral / Chaos)."},
-    {"Dinheiro 999.999", "Money 999,999", "Dinero 999.999"},
-    {"O dinheiro vira 999.999 ao começar ou carregar um jogo; gastar funciona normalmente.",
-     "Money becomes 999,999 when a game starts or loads; spending works normally.",
-     "El dinero pasa a 999.999 al empezar o cargar una partida; gastar funciona normalmente."},
+    {"Dinheiro 9.999.999", "Money 9,999,999", "Dinero 9.999.999"},
+    {"O dinheiro vira 9.999.999 ao começar ou carregar um jogo; gastar funciona normalmente.",
+     "Money becomes 9,999,999 when a game starts or loads; spending works normally.",
+     "El dinero pasa a 9.999.999 al empezar o cargar una partida; gastar funciona normalmente."},
     {"Magnetita 9.999 (travada)", "Magnetite 9,999 (locked)", "Magnetita 9.999 (bloqueada)"},
     {"A magnetita fica sempre em 9.999: não aumenta nem diminui.", "Magnetite stays at 9,999: it never goes up or down.",
      "La magnetita queda siempre en 9.999: no sube ni baja."},
@@ -915,8 +915,8 @@ static void cheat_box(const char *label, int *v, const char *tip) {
 static void tab_cheats() {  // T073 (taizo_cheats.c)
     cheat_box("Travar alinhamento", &g.cheat_align,
               "Os pontos de alinhamento ganhos não mudam o alinhamento atual (Law / Neutral / Chaos).");
-    cheat_box("Dinheiro 999.999", &g.cheat_macca,
-              "O dinheiro vira 999.999 ao começar ou carregar um jogo; gastar funciona normalmente.");
+    cheat_box("Dinheiro 9.999.999", &g.cheat_macca,
+              "O dinheiro vira 9.999.999 ao começar ou carregar um jogo; gastar funciona normalmente.");
     cheat_box("Magnetita 9.999 (travada)", &g.cheat_mag, "A magnetita fica sempre em 9.999: não aumenta nem diminui.");
     cheat_box("5 pontos de atributo por nível", &g.cheat_points,
               "Cada nível do personagem principal e da heroína dá 5 pontos para distribuir nos atributos, em vez de 1.");
