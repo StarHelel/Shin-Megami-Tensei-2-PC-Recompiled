@@ -30,7 +30,7 @@
 #define PANELS_HI   0x0EC290u
 
 #define TALK_LO     0x0EE880u   /* the message's text (fixed packets, sent apart from the lists) */
-#define TALK_HI     0x0EEA20u
+#define TALK_HI     0x0EEAA4u   /* up to its last column, 16 pixels wide */
 #define MOON_LO     0x0F0B00u   /* the moon's picture (fixed packets) */
 #define MOON_HI     0x0F0D00u
 
@@ -209,8 +209,11 @@ static int interface_rule(int layer, uint32_t node, const Shape *s) {
     const int by = made_by(node), rect = s->op >= 0x60;
     const int mid = (s->x0 + s->x1) / 2;
     if (layer == 21 && rect) {   /* the frame: 16-pixel columns, 64-pixel top and bottom tiles */
-        if (s->w == 16) return s->x0 < 160 ? LEFT : RIGHT;
-        return s->x0 == 0 ? LEFT : s->x0 == 256 ? RIGHT : s->x0 == 64 ? TILE_MID : KEEP;
+        /* only those: the last column of a line of text is 16 wide too */
+        if (s->w == 16 && (s->x0 == 0 || s->x0 == 304)) return s->x0 == 0 ? LEFT : RIGHT;
+        if (s->w == 64 && s->h == 16 && (s->y0 == 0 || s->y0 == 224) && (s->x0 & 63) == 0)
+            return s->x0 == 0 ? LEFT : s->x0 == 256 ? RIGHT : s->x0 == 64 ? TILE_MID : KEEP;
+        return popup_rule(s);
     }
     if (layer == 6 && rect && s->y0 == 136 && s->h == 16 && s->w != 256) /* the bar between the view and the panels */
         return s->x0 == 16 ? LEFT : s->x0 == 272 ? RIGHT : s->x0 == 80 ? STRIP_MID : KEEP;
@@ -233,10 +236,12 @@ static int interface_rule(int layer, uint32_t node, const Shape *s) {
     }
     if (layer < 16) {
         const int plain_box = !rect && s->op < 0x40 && !(s->op & 4) && s->x1 - s->x0 >= 24 && s->y1 - s->y0 >= 12;
+        /* the left edge of the lists of magic and items (y 24) starts where the moon's box (y 18..41) does */
+        const int list_edge = s->x0 == 18 && s->x1 == 18 && (s->y0 == 24 || s->y1 - s->y0 > 23);
         int rule = popup_rule(s);
         if (rule == KEEP) rule = box_rule(layer, s);
         if (rule == KEEP && !rect && !(s->op & 4) && layer == 11 && s->x1 - s->x0 <= 79)        /* the HUD's boxes */
-            rule = s->x0 <= 18 && s->x1 <= 97 ? LEFT : s->x0 >= 222 ? RIGHT : KEEP;
+            rule = list_edge ? KEEP : s->x0 <= 18 && s->x1 <= 97 ? LEFT : s->x0 >= 222 ? RIGHT : KEEP;
         if (plain_box && (rule == LEFT || rule == RIGHT)) add_popup(s, rule);
         if (rule != KEEP) return rule;
     }
