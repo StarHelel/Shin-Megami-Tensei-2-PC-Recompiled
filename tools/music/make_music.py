@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T071, T080, T081: build the replacement battle music for the game (port/Taizo/src/taizo_bgm.c), on the user's PC.
+"""T071, T080, T081, T091: build the replacement music for the game (port/Taizo/src/taizo_bgm.c), on the user's PC.
 
   battle_remix    "Battle Theme (Shin Megami Tensei II) - GaMetal Remix" by GaMetal
                   https://www.youtube.com/watch?v=a0TfDzOGcfY (original music: Tsukasa Masuko)
@@ -7,6 +7,8 @@
                   https://www.youtube.com/watch?v=N411-lFRIKk (uploaded by Megaten Music)
   alice_triple_mix  "Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)" by Yaoguai Kai
                   https://www.youtube.com/watch?v=e6N6oxS-rZ0 (music: Kenichi Tsuchiya)
+  cathedral_nocturne  "Heretic Mansion - Shining Heaven" by Kenichi Tsuchiya, from Shin Megami Tensei III: Nocturne
+                  https://www.youtube.com/watch?v=0dZvx9AVL3Q (uploaded by Megaten Music)
 
 Source: music/<name>.<mp3|m4a|webm|opus|ogg|flac|wav> (the user's own file), else the one in music/pack (the installer's
 download, deps.json "packs"). The loop points are times in the track, so any faithful copy of
@@ -18,7 +20,8 @@ Output: <exe dir>/music/<name>.tbgm = header "TBGM", rate, frames, loop start, l
 Loops (50 ms crossfade in the runtime): the remix is at 144 BPM and repeats itself 68 bars (113.333 s, exactly 4998000
 samples) later: 180.0 s back to 66.667 s, before the quiet ending. "Fiend" repeats itself 4233577 samples (96.0 s)
 later: 123.0 s back to 27.0 s. The Triple Mix repeats itself 3528859 samples (80.0 s) later: 145.0 s back to 65.0 s,
-before the long quiet ending. The level is matched to the music each one replaces (dbfs, measured from the game's SPU
+before the long quiet ending. "Heretic Mansion" repeats itself 4088052 samples (92.7 s) later: 177.0 s back to 84.3 s,
+before its fade-out. The level is matched to the music each one replaces (dbfs, measured from the game's SPU
 output).
     python -I tools/music/make_music.py [<repo root>] [--out <dir>]
 """
@@ -43,6 +46,9 @@ TRACKS = (  # frames: the reference mp3 decoded at 44.1 kHz
     {"name": "alice_triple_mix", "what": "o Triple Mix do Yaoguai Kai", "kept": "a música original da Alice",
      "sha256": "169801d9f7073ff35117715687fd492c3629fcc3918cd6ff76347f00b013be18",
      "frames": 12518400, "loop": (2866500, 2866500 + 3528859), "dbfs": -17.6},  # -16.8 in the loop
+    {"name": "cathedral_nocturne", "what": "a faixa \"Heretic Mansion\" do Nocturne", "kept": "a música original da catedral",
+     "sha256": "19af62d83374a9920df569c38665270da8279373fa8f8b91bdd31e51e7a7cffe",
+     "frames": 9736192, "loop": (7805700 - 4088052, 7805700), "dbfs": -21.6},  # -21.3 in the loop
 )
 
 

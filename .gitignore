@@ -19,7 +19,7 @@ __pycache__/
 /port/Taizo/saves/
 /port/*.log
 /SMT2.exe
-# third-party battle music (README, "Replacement battle music"): never in git; the installer downloads it
+# third-party music (README, "Replacement music"): never in git; the installer downloads it
 /music/
 /taizo.ini
 /SMT2FusionCalculator.exe

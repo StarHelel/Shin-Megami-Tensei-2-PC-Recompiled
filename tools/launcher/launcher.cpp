@@ -161,6 +161,13 @@ static const char *const k_tr[][3] = {
      "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=N411-lFRIKk). Original music: Tsukasa Masuko.",
      "Ghost Q, Sage of Time, Hell Biker y Matador. \"Fiend\", de Kenichi Tsuchiya, del juego "
      "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=N411-lFRIKk). Música original: Tsukasa Masuko."},
+    {"Música da catedral", "Cathedral music", "Música de la catedral"},
+    {"Catedral das Sombras. \"Heretic Mansion - Shining Heaven\", de Kenichi Tsuchiya, do jogo "
+     "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=0dZvx9AVL3Q). Música original: Tsukasa Masuko.",
+     "Cathedral of Shadows. \"Heretic Mansion - Shining Heaven\" by Kenichi Tsuchiya, from "
+     "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=0dZvx9AVL3Q). Original music: Tsukasa Masuko.",
+     "Catedral de las Sombras. \"Heretic Mansion - Shining Heaven\", de Kenichi Tsuchiya, del juego "
+     "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=0dZvx9AVL3Q). Música original: Tsukasa Masuko."},
     {"Ícones de botão", "Button icons", "Iconos de botón"},
     {"Conferindo o disco", "Checking the disc", "Comprobando el disco"},
     {"Ferramentas (Python, Git)", "Tools (Python, Git)", "Herramientas (Python, Git)"},
@@ -239,11 +246,11 @@ static const char *const k_tr[][3] = {
     {"Pronto. Ajustes em taizo.ini", "Ready. Settings in taizo.ini", "Listo. Ajustes en taizo.ini"},
     {"Não foi possível abrir o jogo.", "Could not start the game.", "No se pudo abrir el juego."},
     {"Não inclui arquivos do jogo: use somente a sua própria cópia. Projeto de fãs gratuito, sem relação com Atlus, "
-     "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Remix da música de batalha: GaMetal. Música dos fiends (Nocturne): Kenichi Tsuchiya. Música da Alice: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial).",
+     "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Remix da música de batalha: GaMetal. Música dos fiends e da catedral (Nocturne): Kenichi Tsuchiya. Música da Alice: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial).",
      "Includes no game files: use only your own copy. Free fan project, not affiliated with Atlus, SEGA or Sony. "
-     "English translation and enhancements: Roman215. Battle music remix: GaMetal. Fiend music (Nocturne): Kenichi Tsuchiya. Alice music: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial).",
+     "English translation and enhancements: Roman215. Battle music remix: GaMetal. Fiend and cathedral music (Nocturne): Kenichi Tsuchiya. Alice music: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial).",
      "No incluye archivos del juego: usa solo tu propia copia. Proyecto de fans gratuito, sin relación con Atlus, SEGA "
-     "ni Sony. Traducción inglesa y mejoras: Roman215. Remix de la música de batalla: GaMetal. Música de los fiends (Nocturne): Kenichi Tsuchiya. Música de Alice: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial)."},
+     "ni Sony. Traducción inglesa y mejoras: Roman215. Remix de la música de batalla: GaMetal. Música de los fiends y de la catedral (Nocturne): Kenichi Tsuchiya. Música de Alice: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial)."},
     {"O jogo roda a 30 FPS (original); o Frame Generation gera um quadro entre cada dois: 60 FPS na tela.",
      "The game runs at 30 FPS (original); Frame Generation makes one frame between every two: 60 FPS on screen.",
      "El juego va a 30 FPS (original); el Frame Generation genera un fotograma entre cada dos: 60 FPS en pantalla."},
@@ -306,6 +313,7 @@ struct Cfg {
     int battle_remix = 1; // T071: 0 original battle music, 1 remix
     int fiend_music = 1;  // T080: 0 original, 1 "Fiend" from Nocturne
     int alice_music = 1;  // T081: 0 original, 1 Triple Mix
+    int cathedral_music = 1;  // T091: 0 original, 1 "Heretic Mansion" from Nocturne
     int fast_card = 1;    // T078: no waiting for the memory card
     int cheat_align = 0, cheat_macca = 0, cheat_mag = 0, cheat_xp = 0, cheat_points = 0, cheat_drops = 0, cheat_fiends = 0, cheat_recruit = 0;  // T073 (cheat_xp: index in k_xp_mult)
     std::string disc;
@@ -350,7 +358,7 @@ static void load() {
         num("fullscreen", g.fullscreen); num("vsync", g.vsync);
         num("pgxp", g.pgxp); num("confirm_west", g.confirm_west); num("volume", g.volume); num("spu_hq", g.spu_hq); num("stick_deadzone", g.stick_dz);
         num("fast_card", g.fast_card);
-        num("battle_remix", g.battle_remix); num("fiend_music", g.fiend_music); num("alice_music", g.alice_music);
+        num("battle_remix", g.battle_remix); num("fiend_music", g.fiend_music); num("alice_music", g.alice_music); num("cathedral_music", g.cathedral_music);
         num("cheat_alignment_lock", g.cheat_align); num("cheat_macca", g.cheat_macca); num("cheat_magnetite", g.cheat_mag);
         num("cheat_level_points", g.cheat_points); num("cheat_drops", g.cheat_drops); num("cheat_fiends", g.cheat_fiends); num("cheat_recruit", g.cheat_recruit);
         if (!strcmp(k, "cheat_exp_multiplier"))
@@ -373,7 +381,7 @@ static bool save() {
     fprintf(f, "aspect_ratio=%s\n", k_aspect_ini[g.wide]);
     if (g.tech >= 0) fprintf(f, "upscaler=%s\n", k_tech_ini[g.tech]);
     fprintf(f, "fsr_model=%s\nfsr_mode=%s\n", k_fsr_model_ini[g.fsr_model], k_fsr_mode_ini[g.fsr_mode]);
-    fprintf(f, "disc_speed=%d\nfast_card=%d\nbattle_remix=%d\nfiend_music=%d\nalice_music=%d\n", k_disc_speed[g.disc_speed], g.fast_card, g.battle_remix, g.fiend_music, g.alice_music);
+    fprintf(f, "disc_speed=%d\nfast_card=%d\nbattle_remix=%d\nfiend_music=%d\nalice_music=%d\ncathedral_music=%d\n", k_disc_speed[g.disc_speed], g.fast_card, g.battle_remix, g.fiend_music, g.alice_music, g.cathedral_music);
     fprintf(f, "cheat_alignment_lock=%d\ncheat_macca=%d\ncheat_magnetite=%d\ncheat_exp_multiplier=%d\ncheat_level_points=%d\n"
                "cheat_drops=%d\ncheat_fiends=%d\ncheat_recruit=%d\n",
             g.cheat_align, g.cheat_macca, g.cheat_mag, k_xp_mult[g.cheat_xp], g.cheat_points, g.cheat_drops, g.cheat_fiends, g.cheat_recruit);
@@ -518,6 +526,7 @@ static void refresh_checks() {
     g_checks.push_back({"Remix da música de batalha", exists(path("port\\Taizo\\build-release\\music\\battle_remix.tbgm")), "Falta: será baixado"});
     g_checks.push_back({"Música dos fiends", exists(path("port\\Taizo\\build-release\\music\\fiend_nocturne.tbgm")), "Falta: será baixado"});
     g_checks.push_back({"Música da Alice", exists(path("port\\Taizo\\build-release\\music\\alice_triple_mix.tbgm")), "Falta: será baixado"});
+    g_checks.push_back({"Música da catedral", exists(path("port\\Taizo\\build-release\\music\\cathedral_nocturne.tbgm")), "Falta: será baixado"});
 }
 
 // ---------------------------------------------------------------- the install run (tools\install_run.ps1)
@@ -718,6 +727,7 @@ static bool launch() {
     SetEnvironmentVariableA("TAIZO_BATTLE_MUSIC", g.battle_remix ? "remix" : "original");
     SetEnvironmentVariableA("TAIZO_FIEND_MUSIC", g.fiend_music ? "nocturne" : "original");
     SetEnvironmentVariableA("TAIZO_ALICE_MUSIC", g.alice_music ? "triple_mix" : "original");
+    SetEnvironmentVariableA("TAIZO_CATHEDRAL_MUSIC", g.cathedral_music ? "nocturne" : "original");
     SetEnvironmentVariableA("TAIZO_CHEAT_ALIGN", g.cheat_align ? "1" : "0");  // T073
     SetEnvironmentVariableA("TAIZO_CHEAT_MACCA", g.cheat_macca ? "1" : "0");
     SetEnvironmentVariableA("TAIZO_CHEAT_MAG", g.cheat_mag ? "1" : "0");
@@ -905,6 +915,9 @@ static void tab_audio() {
     music_choice("Música da Alice", &g.alice_music, "Triple Mix de Yaoguai Kai", "alice_triple_mix.tbgm",
                  "Alice. \"Alice's Theme (Triple Mix)\", de Yaoguai Kai (youtube.com/watch?v=e6N6oxS-rZ0), com temas de Shin Megami Tensei "
                  "If... e IMAGINE, de Kenichi Tsuchiya. Música original: Tsukasa Masuko.");
+    music_choice("Música da catedral", &g.cathedral_music, "Shin Megami Tensei III: Nocturne", "cathedral_nocturne.tbgm",
+                 "Catedral das Sombras. \"Heretic Mansion - Shining Heaven\", de Kenichi Tsuchiya, do jogo "
+                 "Shin Megami Tensei III: Nocturne (youtube.com/watch?v=0dZvx9AVL3Q). Música original: Tsukasa Masuko.");
 }
 static void cheat_box(const char *label, int *v, const char *tip) {
     bool b = *v;
@@ -1116,7 +1129,7 @@ int main(int argc, char **argv) {
         ImGui::Separator();
         ImGui::PushTextWrapPos(0);
         ImGui::TextDisabled("%s", T("Não inclui arquivos do jogo: use somente a sua própria cópia. Projeto de fãs gratuito, sem relação com Atlus, "
-                                    "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Remix da música de batalha: GaMetal. Música dos fiends (Nocturne): Kenichi Tsuchiya. Música da Alice: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial)."));
+                                    "SEGA ou Sony. Tradução inglesa e melhorias: Roman215. Remix da música de batalha: GaMetal. Música dos fiends e da catedral (Nocturne): Kenichi Tsuchiya. Música da Alice: Yaoguai Kai (Triple Mix). Base: PSXRecomp (PolyForm Noncommercial)."));
         ImGui::PopTextWrapPos();
         if (!have_exe) ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "%s", T("O jogo ainda não está instalado: abra a aba Instalação."));
         else ImGui::TextDisabled("%s", g_status.empty() ? T("Pronto. Ajustes em taizo.ini") : g_status.c_str());

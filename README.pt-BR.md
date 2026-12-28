@@ -67,19 +67,20 @@ Todos vêm desligados. Valem a partir da próxima vez que o jogo for aberto.
 | Recrutamento garantido | Converse com um demônio recrutável e ele sempre entra no grupo, sem pedir nada. Demônios de nível acima do herói ou de alinhamento oposto continuam recusando, como no jogo original. Com a lista cheia, o jogo pergunta quem dispensar. Demônios que você já tem, os que nunca entram no jogo original e as lutas da história continuam iguais |
 | XP ganho em batalhas | Multiplica o XP: 3x, 5x, 10x, 16x, 99x, 255x ou 9999x (a EXP continua parando em 1.676.500; a mensagem mostra no máximo 65.535) |
 
-## Outras músicas de batalha (opcional)
+## Outras músicas (opcional)
 
-| Lutas | Música | Launcher, aba **Áudio** |
+| Onde | Música | Launcher, aba **Áudio** |
 |---|---|---|
 | Combates comuns | **"Battle Theme (Shin Megami Tensei II) - GaMetal Remix", do GaMetal** ([YouTube](https://www.youtube.com/watch?v=a0TfDzOGcfY), [jonnyatma.com](https://www.jonnyatma.com)) | Música de batalha |
 | Ghost Q, Sage of Time, Hell Biker, Matador | **"Fiend", de Kenichi Tsuchiya**, do *Shin Megami Tensei III: Nocturne* ([YouTube](https://www.youtube.com/watch?v=N411-lFRIKk), publicada por Megaten Music) | Música dos fiends |
 | Alice | **"Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)", do Yaoguai Kai**, música de Kenichi Tsuchiya ([YouTube](https://www.youtube.com/watch?v=e6N6oxS-rZ0)). O começo é baixinho: a batida entra depois de uns 15 segundos | Música da Alice |
+| Catedral das Sombras | **"Heretic Mansion - Shining Heaven", de Kenichi Tsuchiya**, do *Shin Megami Tensei III: Nocturne* ([YouTube](https://www.youtube.com/watch?v=0dZvx9AVL3Q), publicada por Megaten Music) | Música da catedral |
 
-Cada uma pode voltar para *Original* quando você quiser. O instalador baixa as três; se o download falhar, toca a música
+Cada uma pode voltar para *Original* quando você quiser. O instalador baixa todas; se o download falhar, toca a música
 original, e instalar de novo tenta outra vez. As obras são dos seus autores, não do Taizo.
 
 Para usar a sua própria cópia, ponha a faixa completa, sem cortes, numa pasta `music` ao lado do `SMT2.exe`, com o nome
-`battle_remix`, `fiend_nocturne` ou `alice_triple_mix` (`.mp3`, `.m4a`, `.webm`, `.opus`, `.ogg`, `.flac` ou `.wav`): ela
+`battle_remix`, `fiend_nocturne`, `alice_triple_mix` ou `cathedral_nocturne` (`.mp3`, `.m4a`, `.webm`, `.opus`, `.ogg`, `.flac` ou `.wav`): ela
 vem antes do download. Depois clique em **Instalar**, ou rode `python -I tools\music\make_music.py` na pasta do Taizo.
 
 ## Calculadora de fusão
@@ -99,6 +100,8 @@ inglês).
   Tensei III: Nocturne* © ATLUS. Música original: Tsukasa Masuko.
 - Música da Alice: **Yaoguai Kai** — ["Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)"](https://www.youtube.com/watch?v=e6N6oxS-rZ0).
   Composição: Kenichi Tsuchiya. Música original: Tsukasa Masuko.
+- Música da Catedral das Sombras: **Kenichi Tsuchiya** — ["Heretic Mansion - Shining Heaven"](https://www.youtube.com/watch?v=0dZvx9AVL3Q), do
+  *Shin Megami Tensei III: Nocturne* © ATLUS. Música original: Tsukasa Masuko.
 - Base: [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp) (PolyForm Noncommercial).
 - Calculadora de fusão: resistências e descrições das habilidades do [megaten-fusion-tool](https://github.com/aqiu384/megaten-fusion-tool),
   de aqiu384 (domínio público).
