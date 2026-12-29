@@ -38,6 +38,16 @@
  *                         opposite alignment gets the game's own talk, and refuses (user 2026-12-28). As in the game:
  *                         battles where nobody listens (the story's among them) are refused before 0x8007D348, a demon already in the roster only says goodbye, and families 8 and up (the ones that
  *                         only growl, threaten or beep) have no way to join.
+ * 9. TAIZO_CHEAT_ESTOMA=1 (T092, user 2026-12-29) Estoma stops every random battle, until the next new moon.
+ *                         0x801FDADC = the skill's effect (byte, kept in the save; 0 = off): the skill (0x80081498)
+ *                         stores the moon phase (high 4 bits) + 1; the next phase makes it + 2, and with + 2 it ends
+ *                         when that phase comes back, one whole cycle later. The cheat keeps "phase 0" there: 2 = ends
+ *                         at the next new moon, 1 = used during a new moon, so it lasts until the following one.
+ *                         0x800704E8 is the roll behind every random battle (walking in dungeons and on the map);
+ *                         the game's Estoma only refuses demons below the hero's level, the cheat refuses all. The
+ *                         steps counted toward the next battle (0x801D181E) stay at 0 meanwhile. Story battles and
+ *                         the fiends' places do not use this roll. The skill's description (0x80113E7A, the game's
+ *                         4-bit Huffman text) goes from "Fewer weak foes" to "No random battles", the same size.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -109,7 +119,14 @@ void psx_write_half(uint32_t addr, uint16_t value);
 #define FIRST_WILD     8u
 #define JOIN           0x800FCFA8u
 
-static int g_macca, g_points, g_mag, g_drops;
+#define MOON           0x801FC7F1u  /* byte: phase (0 = new, 8 = full) in the high 4 bits */
+#define ESTOMA         0x801FDADCu
+#define ESTOMA_TEXT    0x80113E7Au
+#define BATTLE_ROLL    0x800704E8u  /* returns 1 = battle */
+#define BATTLE_STEPS   0x801D181Eu  /* byte */
+#define MOON_SKILL     0x80082180u  /* in battle: moves the moon 4 phases */
+
+static int g_macca, g_points, g_mag, g_drops, g_estoma;
 static uint32_t g_xp = 1;
 
 static int skip(CPUState *cpu) { (void)cpu; return 1; }
@@ -155,6 +172,28 @@ static void macca_limit(void) {
     }
 }
 
+/* A savestate keeps the text, so the original also goes back when the cheat is off. */
+static void estoma_text(int cheat) {
+    static const uint8_t T[2][11] = {
+        {0xB4, 0xCE, 0x1C, 0x9D, 0xE1, 0xCA, 0xF0, 0xDF, 0x38, 0xC4, 0xF8},  /* Fewer weak foes */
+        {0xB2, 0x8D, 0x9A, 0x20, 0x8F, 0xCD, 0xE7, 0xA5, 0x57, 0xC4, 0xF8},  /* No random battles */
+    };
+    for (unsigned k = 0; k < 11; k++)
+        if (psx_read_byte(ESTOMA_TEXT + k) != T[!cheat][k]) return;  /* already done, or not this text */
+    for (unsigned k = 0; k < 11; k++) psx_write_byte(ESTOMA_TEXT + k, T[cheat][k]);
+}
+
+/* Every frame, so a new moon that goes by where the game does not roll for battles also counts. */
+static void estoma_until_new_moon(void) {
+    const uint32_t on = psx_read_byte(ESTOMA), phase = psx_read_byte(MOON) >> 4;
+    if (!on) return;
+    uint32_t want = on;
+    if (on >> 4) want = phase ? 2 : 1;  /* just used, or used without the cheat */
+    else if (phase) want = 2;
+    else if (on == 2) want = 0;
+    if (want != on) psx_write_byte(ESTOMA, (uint8_t)want);
+}
+
 /* Called once per drawn frame (taizo_name_color.c). */
 void taizo_cheats_frame(void) {
     macca_width(g_macca);
@@ -171,6 +210,8 @@ void taizo_cheats_frame(void) {
             if (st.last_load && st.last_ok) psx_write_word(MACCA, MACCA_VALUE);
         }
     }
+    estoma_text(g_estoma);
+    if (g_estoma) estoma_until_new_moon();
     if (g_mag && psx_read_word(MAGNETITE) != MAG_VALUE) psx_write_word(MAGNETITE, MAG_VALUE);
 }
 
@@ -260,6 +301,21 @@ static int script_start(CPUState *cpu) {
     return 0;  /* the original runs */
 }
 
+static int battle_roll(CPUState *cpu) {
+    if (!psx_read_byte(ESTOMA)) return 0;
+    func_override_call_original(cpu);  /* also keeps the danger indicator up to date */
+    psx_write_byte(BATTLE_STEPS, 0);
+    cpu->gpr[2] = 0;
+    return 1;
+}
+
+static int moon_skill(CPUState *cpu) {
+    const uint8_t before = psx_read_byte(MOON);
+    func_override_call_original(cpu);
+    if (psx_read_byte(MOON) < before) psx_write_byte(ESTOMA, 0);  /* jumped past the new moon, or onto it */
+    return 1;
+}
+
 static int env_on(const char *n) {
     const char *v = getenv(n);
     return v && *v && *v != '0';
@@ -284,6 +340,11 @@ __attribute__((constructor)) static void taizo_cheats_register(void) {
     g_drops = env_on("TAIZO_CHEAT_DROPS");
     if (g_drops) func_override_add("taizo.cheat.drops", GAME_RAND, game_rand, 0);
     if (env_on("TAIZO_CHEAT_FIENDS")) func_override_add("taizo.cheat.fiends", FIEND_ROLL, fiend_roll, 0);
+    g_estoma = env_on("TAIZO_CHEAT_ESTOMA");
+    if (g_estoma) {
+        func_override_add("taizo.cheat.estoma", BATTLE_ROLL, battle_roll, 0);
+        func_override_add("taizo.cheat.estoma_moon", MOON_SKILL, moon_skill, 0);
+    }
     if (env_on("TAIZO_CHEAT_RECRUIT")) {
         func_override_add("taizo.cheat.talk", TALK_START, talk_start, 0);
         func_override_add("taizo.cheat.talk_cut_in", TALK_CUT_IN, talk_cut_in, 0);
