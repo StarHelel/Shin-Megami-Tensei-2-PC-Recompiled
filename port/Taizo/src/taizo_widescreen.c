@@ -25,6 +25,7 @@
 #define HUD_DRAW    0x8003D48Cu /* moon phase, MAG, Macca, compass */
 #define DIALOG_DRAW 0x8003E690u /* the message box, growing from the middle when it opens */
 #define PARTY_DRAW  0x8003FD2Cu /* the six panels */
+#define KEYPAD_DRAW 0x8003CAC4u /* the keypad for door codes and for buying coins */
 #define MAP_COMPASS 8189        /* first of the front layers of the map: arrows and compass */
 #define PANELS_LO   0x0EB380u   /* their name pictures (fixed packets) */
 #define PANELS_HI   0x0EC290u
@@ -49,7 +50,7 @@ extern uint32_t psx_read_word(uint32_t addr);
 extern void mod_register_frame_hook(void (*hook)(void));
 
 enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, PANEL, GRID, STAY };
-enum { BY_HUD = 1, BY_PARTY, BY_DIALOG };
+enum { BY_HUD = 1, BY_PARTY, BY_DIALOG, BY_KEYPAD };
 
 static uint8_t g_rule[0x200000 >> 2];
 static uint32_t g_marked[8192];
@@ -226,6 +227,8 @@ static int interface_rule(int layer, uint32_t node, const Shape *s) {
         if (s->x0 <= 24 && s->x1 >= 296 && s->y1 - s->y0 > 1) box_rule(layer, s);   /* what is inside follows it */
         return GROW;
     }
+    /* It stays in the middle, cursor and all (T094); only the shade over the panels is as wide as they are. */
+    if (by == BY_KEYPAD) return !rect && s->x0 <= 16 && s->x1 >= 304 ? EDGES : KEEP;
     if (by == BY_HUD) return mid < 130 ? LEFT : mid > 190 ? RIGHT : KEEP;
     if (!rect && layer == 6 && s->y0 == 143 && s->y1 == 145) return WIDEN; /* the light on the bar */
     if (layer == 16 && s->w == 16 && node >= MOON_LO && node < MOON_HI) return LEFT;
@@ -344,6 +347,8 @@ static int on_party(CPUState *cpu) { keep_range(cpu, BY_PARTY); return 1; }
 
 static int on_dialog(CPUState *cpu) { keep_range(cpu, BY_DIALOG); return 1; }
 
+static int on_keypad(CPUState *cpu) { keep_range(cpu, BY_KEYPAD); return 1; }
+
 static int is_wide(void) { return g_wide; }
 
 /* Every VBlank, not once at start: the runtime clears both when a session begins. */
@@ -369,4 +374,5 @@ __attribute__((constructor)) static void taizo_widescreen_register(void) {
     func_override_add("taizo.wide.hud", HUD_DRAW, on_hud, 0);
     func_override_add("taizo.wide.dialog", DIALOG_DRAW, on_dialog, 0);
     func_override_add("taizo.wide.party", PARTY_DRAW, on_party, 0);
+    func_override_add("taizo.wide.keypad", KEYPAD_DRAW, on_keypad, 0);
 }
