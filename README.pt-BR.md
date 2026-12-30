@@ -66,6 +66,7 @@ Todos vêm desligados. Valem a partir da próxima vez que o jogo for aberto.
 | Fiends garantidos | Os 30 lugares onde um fiend pode aparecer (Alice, Ghost Q, Sage of Time, Hell Biker ou Matador) sempre têm um |
 | Recrutamento garantido | Converse com um demônio recrutável e ele sempre entra no grupo, sem pedir nada. Demônios de nível acima do herói ou de alinhamento oposto continuam recusando, como no jogo original. Com a lista cheia, o jogo pergunta quem dispensar. Demônios que você já tem, os que nunca entram no jogo original e as lutas da história continuam iguais |
 | Estoma total até a lua nova | Depois de usar a Estoma, nenhum combate aleatório acontece até a próxima lua nova, nem com demônios acima do seu nível (a original só afasta os mais fracos e dura uma volta inteira da lua). Usada durante a lua nova, dura até a seguinte. A descrição da magia no jogo vira "No random battles". Combates da história e os lugares com fiends continuam iguais |
+| Skills de HP sem custo | As skills pagas com HP custam 0, e o menu de combate mostra "HP 0". A Self-Destruct, que mata quem usa, mantém o custo. A Rest cura o mesmo que antes, e o dano que algumas skills causam no próprio grupo (Suicide Wave) não muda |
 | XP ganho em batalhas | Multiplica o XP: 3x, 5x, 10x, 16x, 99x, 255x ou 9999x (a EXP continua parando em 1.676.500; a mensagem mostra no máximo 65.535) |
 
 ## Outras músicas (opcional)

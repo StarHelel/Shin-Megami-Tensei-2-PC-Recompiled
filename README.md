@@ -67,6 +67,7 @@ All off by default. They take effect the next time the game starts.
 | Guaranteed fiends | The 30 places where a fiend can appear (Alice, Ghost Q, Sage of Time, Hell Biker or Matador) always have one |
 | Guaranteed recruitment | Talk to a demon that can be recruited and it always joins, asking for nothing. Demons above the hero's level or of the opposite alignment still refuse, as in the original game. With a full roster the game asks which demon to dismiss. Demons you already have, demons that never join in the original game and story battles stay as they are |
 | Full Estoma until the new moon | After you use Estoma, no random battle happens until the next new moon, not even with demons above your level (the original only keeps weaker demons away, and lasts one whole moon cycle). Used during a new moon, it lasts until the following one. The skill's description in the game becomes "No random battles". Story battles and the places where a fiend waits stay as they are |
+| HP skills cost nothing | Skills paid with HP cost 0, and the battle menu shows "HP 0". Self-Destruct, which kills its user, keeps its cost. Rest still heals as much as before, and the damage some skills do to your own party (Suicide Wave) does not change |
 | Battle XP | Multiplies the XP you earn: 3x, 5x, 10x, 16x, 99x, 255x or 9999x (EXP still stops at 1,676,500; the message shows at most 65,535) |
 
 ## Replacement music (optional)

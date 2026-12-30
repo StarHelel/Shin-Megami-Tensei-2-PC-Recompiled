@@ -48,6 +48,12 @@
  *                         steps counted toward the next battle (0x801D181E) stay at 0 meanwhile. Story battles and
  *                         the fiends' places do not use this roll. The skill's description (0x80113E7A, the game's
  *                         4-bit Huffman text) goes from "Fewer weak foes" to "No random battles", the same size.
+ * 10. TAIZO_CHEAT_HPSKILLS=1 (T093, user 2026-12-29) The skills paid with HP (0x68 and up) cost nothing.
+ *                         0x80112760 = skills, 6 bytes each; +3 = cost: MP below 0x68, % of the maximum HP from there
+ *                         on. The battle (0x8007F6E0), the "not enough HP" checks and the lists that print the cost
+ *                         ("HP  0") all read it, so it is the cost itself that goes to 0. Self-Destruct (0x97), which
+ *                         kills its user, keeps its cost. Rest (0x9A) heals 3 times the HP it costs (0x80082AC0): it
+ *                         still heals by the original cost. Enemies never pay.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -126,7 +132,15 @@ void psx_write_half(uint32_t addr, uint16_t value);
 #define BATTLE_STEPS   0x801D181Eu  /* byte */
 #define MOON_SKILL     0x80082180u  /* in battle: moves the moon 4 phases */
 
-static int g_macca, g_points, g_mag, g_drops, g_estoma;
+#define SKILL_COST     0x80112763u  /* + skill * 6 */
+#define FIRST_HP_SKILL 0x68u
+#define SELF_DESTRUCT  0x97u
+#define REST           0x9Au
+#define HP_COST        0x8007FF88u  /* returns maximum HP * cost / 100 of who acts */
+#define REST_HEAL_RA   0x80082B2Cu
+#define ACTOR          0x801FD8F0u  /* half: record number */
+
+static int g_macca, g_points, g_mag, g_drops, g_estoma, g_hpskills;
 static uint32_t g_xp = 1;
 
 static int skip(CPUState *cpu) { (void)cpu; return 1; }
@@ -183,6 +197,36 @@ static void estoma_text(int cheat) {
     for (unsigned k = 0; k < 11; k++) psx_write_byte(ESTOMA_TEXT + k, T[cheat][k]);
 }
 
+static const uint8_t HP_COSTS[] = {  /* the game's own, skills 0x68 to 0x9C */
+    3, 3, 5, 5, 3, 5, 5, 5, 5, 8, 8, 8, 8, 10, 6, 10,
+    10, 5, 1, 10, 10, 12, 15, 12, 15, 5, 3, 6, 10, 9, 4, 8,
+    12, 2, 4, 8, 20, 20, 10, 10, 20, 10, 20, 10, 1, 10, 20, 50,
+    5, 10, 5, 8, 10
+};
+
+/* Like the text above, the costs go back when the cheat is off. */
+static void hp_skill_costs(int cheat) {
+    const uint32_t n = sizeof HP_COSTS;
+    int changed = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint8_t now = psx_read_byte(SKILL_COST + (FIRST_HP_SKILL + i) * 6);
+        const int keep = i == SELF_DESTRUCT - FIRST_HP_SKILL;
+        if (now != HP_COSTS[i] && (now || keep)) return;  /* not this table */
+        if (now != (cheat && !keep ? 0 : HP_COSTS[i])) changed = 1;
+    }
+    if (!changed) return;
+    for (uint32_t i = 0; i < n; i++)
+        if (i != SELF_DESTRUCT - FIRST_HP_SKILL)
+            psx_write_byte(SKILL_COST + (FIRST_HP_SKILL + i) * 6, cheat ? 0 : HP_COSTS[i]);
+}
+
+static int hp_cost(CPUState *cpu) {
+    if (cpu->gpr[31] != REST_HEAL_RA) return 0;
+    const uint32_t max = psx_read_half(RECORDS + psx_read_half(ACTOR) * RECORD_SIZE + 0x12);
+    cpu->gpr[2] = max * HP_COSTS[REST - FIRST_HP_SKILL] / 100;
+    return 1;
+}
+
 /* Every frame, so a new moon that goes by where the game does not roll for battles also counts. */
 static void estoma_until_new_moon(void) {
     const uint32_t on = psx_read_byte(ESTOMA), phase = psx_read_byte(MOON) >> 4;
@@ -211,6 +255,7 @@ void taizo_cheats_frame(void) {
         }
     }
     estoma_text(g_estoma);
+    hp_skill_costs(g_hpskills);
     if (g_estoma) estoma_until_new_moon();
     if (g_mag && psx_read_word(MAGNETITE) != MAG_VALUE) psx_write_word(MAGNETITE, MAG_VALUE);
 }
@@ -345,6 +390,8 @@ __attribute__((constructor)) static void taizo_cheats_register(void) {
         func_override_add("taizo.cheat.estoma", BATTLE_ROLL, battle_roll, 0);
         func_override_add("taizo.cheat.estoma_moon", MOON_SKILL, moon_skill, 0);
     }
+    g_hpskills = env_on("TAIZO_CHEAT_HPSKILLS");
+    if (g_hpskills) func_override_add("taizo.cheat.hp_skills", HP_COST, hp_cost, 0);
     if (env_on("TAIZO_CHEAT_RECRUIT")) {
         func_override_add("taizo.cheat.talk", TALK_START, talk_start, 0);
         func_override_add("taizo.cheat.talk_cut_in", TALK_CUT_IN, talk_cut_in, 0);

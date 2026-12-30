@@ -52,6 +52,10 @@ static const char *const k_tr[][3] = {
      "Talking to a demon that can be recruited always brings it into the party, asking for nothing. Above your level or of the opposite alignment: it refuses, as in the game.",
      "Hablar (Talk) con un demonio reclutable siempre lo trae al grupo, sin pedir nada. Nivel superior al tuyo o alineamiento opuesto: se niega, como en el juego."},
     {"Estoma total até a lua nova", "Full Estoma until the new moon", "Estoma total hasta la luna nueva"},
+    {"Skills de HP sem custo", "HP skills cost nothing", "Habilidades de HP sin coste"},
+    {"As skills pagas com HP custam 0, também no custo mostrado na tela. A Self-Destruct, que mata quem usa, não muda.",
+     "Skills paid with HP cost 0, and the cost shown on screen says so too. Self-Destruct, which kills its user, stays the same.",
+     "Las habilidades que se pagan con HP cuestan 0, también en el coste que se ve en pantalla. Self-Destruct, que mata a quien la usa, no cambia."},
     {"Depois de usar a Estoma, nenhum combate aleatório acontece até a próxima lua nova, nem com demônios mais fortes que você. Combates da história continuam.",
      "After Estoma is used, no random battle happens until the next new moon, not even with demons stronger than you. Story battles still happen.",
      "Después de usar Estoma, no hay combates aleatorios hasta la próxima luna nueva, ni con demonios más fuertes que tú. Los combates de la historia continúan."},
@@ -319,7 +323,7 @@ struct Cfg {
     int alice_music = 1;  // T081: 0 original, 1 Triple Mix
     int cathedral_music = 1;  // T091: 0 original, 1 "Heretic Mansion" from Nocturne
     int fast_card = 1;    // T078: no waiting for the memory card
-    int cheat_align = 0, cheat_macca = 0, cheat_mag = 0, cheat_xp = 0, cheat_points = 0, cheat_drops = 0, cheat_fiends = 0, cheat_recruit = 0, cheat_estoma = 0;  // T073 (cheat_xp: index in k_xp_mult)
+    int cheat_align = 0, cheat_macca = 0, cheat_mag = 0, cheat_xp = 0, cheat_points = 0, cheat_drops = 0, cheat_fiends = 0, cheat_recruit = 0, cheat_estoma = 0, cheat_hpskills = 0;  // T073 (cheat_xp: index in k_xp_mult)
     std::string disc;
 };
 static Cfg g;
@@ -364,7 +368,7 @@ static void load() {
         num("fast_card", g.fast_card);
         num("battle_remix", g.battle_remix); num("fiend_music", g.fiend_music); num("alice_music", g.alice_music); num("cathedral_music", g.cathedral_music);
         num("cheat_alignment_lock", g.cheat_align); num("cheat_macca", g.cheat_macca); num("cheat_magnetite", g.cheat_mag);
-        num("cheat_level_points", g.cheat_points); num("cheat_drops", g.cheat_drops); num("cheat_fiends", g.cheat_fiends); num("cheat_recruit", g.cheat_recruit); num("cheat_estoma", g.cheat_estoma);
+        num("cheat_level_points", g.cheat_points); num("cheat_drops", g.cheat_drops); num("cheat_fiends", g.cheat_fiends); num("cheat_recruit", g.cheat_recruit); num("cheat_estoma", g.cheat_estoma); num("cheat_hpskills", g.cheat_hpskills);
         if (!strcmp(k, "cheat_exp_multiplier"))
             for (int i = 0; i < 8; i++) if (atoi(v) == k_xp_mult[i]) g.cheat_xp = i;
         if (!strcmp(k, "disc_speed"))
@@ -387,8 +391,8 @@ static bool save() {
     fprintf(f, "fsr_model=%s\nfsr_mode=%s\n", k_fsr_model_ini[g.fsr_model], k_fsr_mode_ini[g.fsr_mode]);
     fprintf(f, "disc_speed=%d\nfast_card=%d\nbattle_remix=%d\nfiend_music=%d\nalice_music=%d\ncathedral_music=%d\n", k_disc_speed[g.disc_speed], g.fast_card, g.battle_remix, g.fiend_music, g.alice_music, g.cathedral_music);
     fprintf(f, "cheat_alignment_lock=%d\ncheat_macca=%d\ncheat_magnetite=%d\ncheat_exp_multiplier=%d\ncheat_level_points=%d\n"
-               "cheat_drops=%d\ncheat_fiends=%d\ncheat_recruit=%d\ncheat_estoma=%d\n",
-            g.cheat_align, g.cheat_macca, g.cheat_mag, k_xp_mult[g.cheat_xp], g.cheat_points, g.cheat_drops, g.cheat_fiends, g.cheat_recruit, g.cheat_estoma);
+               "cheat_drops=%d\ncheat_fiends=%d\ncheat_recruit=%d\ncheat_estoma=%d\ncheat_hpskills=%d\n",
+            g.cheat_align, g.cheat_macca, g.cheat_mag, k_xp_mult[g.cheat_xp], g.cheat_points, g.cheat_drops, g.cheat_fiends, g.cheat_recruit, g.cheat_estoma, g.cheat_hpskills);
     fprintf(f, "texture_filtering=%s\npgxp=%d\nbutton_icons=%s\nconfirm_west=%d\nvolume=%d\nspu_hq=%d\nstick_deadzone=%d\ndisc=%s\n",
             k_tex_ini[g.texfilter], g.pgxp, k_icon_ini[g.icons], g.confirm_west, g.volume, g.spu_hq, g.stick_dz, g.disc.c_str());
     fclose(f);
@@ -740,6 +744,7 @@ static bool launch() {
     SetEnvironmentVariableA("TAIZO_CHEAT_FIENDS", g.cheat_fiends ? "1" : "0");
     SetEnvironmentVariableA("TAIZO_CHEAT_RECRUIT", g.cheat_recruit ? "1" : "0");
     SetEnvironmentVariableA("TAIZO_CHEAT_ESTOMA", g.cheat_estoma ? "1" : "0");  // T092
+    SetEnvironmentVariableA("TAIZO_CHEAT_HPSKILLS", g.cheat_hpskills ? "1" : "0");  // T093
     SetEnvironmentVariableA("TAIZO_CHEAT_XP", std::to_string(k_xp_mult[g.cheat_xp]).c_str());
     SetEnvironmentVariableA("TAIZO_BUTTON_ICONS", k_icon_ini[g.icons]);
     SetEnvironmentVariableA("TAIZO_CONFIRM_WEST", g.confirm_west ? "1" : "0");
@@ -946,6 +951,8 @@ static void tab_cheats() {  // T073 (taizo_cheats.c)
               "Conversar (Talk) com um demônio recrutável sempre o traz para o grupo, sem pedir nada. Nível acima do seu ou alinhamento oposto: ele recusa, como no jogo.");
     cheat_box("Estoma total até a lua nova", &g.cheat_estoma,
               "Depois de usar a Estoma, nenhum combate aleatório acontece até a próxima lua nova, nem com demônios mais fortes que você. Combates da história continuam.");
+    cheat_box("Skills de HP sem custo", &g.cheat_hpskills,
+              "As skills pagas com HP custam 0, também no custo mostrado na tela. A Self-Destruct, que mata quem usa, não muda.");
     ImGui::PushItemWidth(380 * g_scale);
     const char *xp[8] = {T("Normal (1x)"), "3x", "5x", "10x", "16x", "99x", "255x", "9999x"};
     ImGui::Combo(T("XP ganho em batalhas"), &g.cheat_xp, xp, 8);
