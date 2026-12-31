@@ -11,6 +11,10 @@
  * once per enemy. Every call takes fresh primitives from the frame's packet memory, so no primitive can be linked twice
  * (what froze Kongo with two groups).
  *
+ * That memory is 0x2280 bytes a frame, sized for one picture per group, with the game's own variables right after it: a
+ * party of six against eight enemies ran over the status icons (T095). So nothing drawn here is left in it: copies and
+ * bars go to the memory of the frame's 3D packets (some 78 KB, nearly empty in battles).
+ *
  * Enemies: records 14..21 of 0x70 bytes at 0x801FC8A8: +4 bit 15 = present, +8 demon id,
  * +0x10/+0x12 HP and maximum. Their status icons are drawn
  * by 0x8002B9D4 from 0x801CD3A0 (0x1C bytes each: +4 y, +0x10 = 1 while dying); the
@@ -45,6 +49,8 @@ const uint16_t *gpu_get_vram(void);
 #define ICONS_SHOWN      0x800EA180u  /* half: ... and are drawn */
 #define FRAME_BUFFER     0x8015F598u  /* pointer to the frame's block; the interface's ordering table is at +0x1B58C */
 #define PACKET_NEXT      0x801277F0u  /* the frame's packet memory, taken by adding to this pointer (0x80021090) */
+#define PACKET_3D        0x801DE130u  /* the same for the 3D library's packets (GsOUT_PACKET_P) */
+#define SPRITE_3D_SIZE   0x24u        /* PACKET_NEXT memory of a SPRITE_3D_LAYER sprite: read at once, never linked */
 #define DIGITS           0x800F7EF4u  /* panel digits: 8 bytes each, u and v first */
 
 #define FIRST_ENEMY 14
@@ -116,7 +122,10 @@ static void redden(uint32_t rgb) {
         psx_write_word(rgb + i, (uint32_t)((float)(psx_read_word(rgb + i) & 255u) * (1.0f - 0.6f * g_red)));
 }
 
+static uint32_t g_sprites_3d;   /* sprites of the current copy that need no memory after it */
+
 static int on_sprite_3d(CPUState *cpu) {
+    g_sprites_3d++;
     redden(cpu->gpr[29] + 0x28);
     if (!g_cap.on || g_cap.n >= 4) return 0;
     const uint32_t sp = cpu->gpr[29], tp = psx_read_word(sp + 0x14);
@@ -225,6 +234,19 @@ static float boss_red(const Layout *L, int slot) {
     return 0.0f;
 }
 
+/* Draws the picture once with its primitives in the 3D packets' memory. The sprites of the 3D layer write there as well,
+ * so the picture's own part starts a little further on, and is kept only if something in it was linked. */
+static void draw_copy(CPUState *cpu, uint32_t obj, uint32_t image) {
+    const uint32_t next = psx_read_word(PACKET_NEXT), own = psx_read_word(PACKET_3D) + 0x400u;
+    if (!is_ram(own)) return;
+    g_sprites_3d = 0;
+    psx_write_word(PACKET_NEXT, own);
+    psx_mod_call_guest_uncharged(cpu, PICTURE_DRAW, PICTURE_DRAW_RA, obj, image, 0, 0, 0, 0);
+    const uint32_t end = psx_read_word(PACKET_NEXT);
+    if (end - own != g_sprites_3d * SPRITE_3D_SIZE) psx_write_word(PACKET_3D, end);
+    psx_write_word(PACKET_NEXT, next);
+}
+
 /* ---- the copies ------------------------------------------------------------------------------------------------- */
 static int on_picture(CPUState *cpu) {
     static int inside;
@@ -251,7 +273,7 @@ static int on_picture(CPUState *cpu) {
         psx_write_half(obj + 0x26, (uint16_t)(off + dx));
         g_cap.on = k == 0; g_cap.n = 0;
         g_red = boss_red(&L, L.first[g] + k);
-        psx_mod_call_guest_uncharged(cpu, PICTURE_DRAW, PICTURE_DRAW_RA, obj, image, 0, 0, 0, 0);
+        draw_copy(cpu, obj, image);
         if (k == 0) { g_cap.on = 0; measure(s, s16(obj + 0x1E) + off + dx, s16(obj + 0x20) + s16(obj + 0x28)); }
     }
     inside = 0;
@@ -300,9 +322,9 @@ static void draw_bar(int cx, int by, int bw, int hp, int maxhp) {
         put(0x64808080u); put(xy(x, by - 9)); put(uvc(CLUT_LABEL, psx_read_byte(g), psx_read_byte(g + 2)));
         put(8u << 16 | 10u);
     }
-    const uint32_t p = psx_read_word(PACKET_NEXT), ot = psx_read_word(FRAME_BUFFER) + 0x1B58Cu;
+    const uint32_t p = psx_read_word(PACKET_3D), ot = psx_read_word(FRAME_BUFFER) + 0x1B58Cu;
     if (!is_ram(p) || !is_ram(ot)) return;
-    psx_write_word(PACKET_NEXT, p + 4u + 4u * (uint32_t)g_nwords);
+    psx_write_word(PACKET_3D, p + 4u + 4u * (uint32_t)g_nwords);
     for (int i = 0; i < g_nwords; i++) psx_write_word(p + 4u + 4u * (uint32_t)i, g_words[i]);
     const uint32_t head = psx_read_word(ot);
     psx_write_word(p, (uint32_t)g_nwords << 24 | (head & 0xFFFFFFu));

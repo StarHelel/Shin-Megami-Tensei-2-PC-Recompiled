@@ -46,6 +46,8 @@
 extern int (*psx_wide_prim_hook)(uint32_t source, uint32_t *words, int count, int pass);
 extern int (*psx_state_layout_hook)(uint32_t cookie);
 extern int psx_wide_rect_w, psx_wide_rect_h;
+extern void gl_renderer_set_wide_fast(int on);
+extern int gl_renderer_get_wide_fast(void);
 extern uint32_t psx_read_word(uint32_t addr);
 extern void mod_register_frame_hook(void (*hook)(void));
 
@@ -355,6 +357,9 @@ static int is_wide(void) { return g_wide; }
 static void on_vblank(void) {
     static int done;
     psx_mod_set_world_scene_predicate(is_wide);
+    /* OpenGL's shortcut copies the middle of the wide picture from the 4:3 one, where nothing is drawn under the frame
+     * (x 0..16 and 304..320): two wrong columns in the picture kept for battles (T095). Everything is drawn instead. */
+    if (gl_renderer_get_wide_fast()) gl_renderer_set_wide_fast(0);
     if (done) return;
     done = 1;
     psx_mod_set_fixed_display_aspect(16, 9);
