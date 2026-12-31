@@ -48,14 +48,14 @@
     },
     {
       "id": "music",
-      "name": "Músicas de batalha e da catedral (GaMetal, Nocturne, Yaoguai Kai)",
-      "url": "https://drive.usercontent.google.com/download?id=1dl9acB3e7Ns9BK8HN3lSf-lOVajnf5jy&export=download&confirm=t",
-      "size": 14824360,
-      "sha256": "DE026D685D0EE1B558B2158174E0E6C1879DDE88BC609250480D9441953B78C7",
-      "files": 5,
+      "name": "Músicas de batalha, dos chefes e da catedral (GaMetal, Nocturne, Yaoguai Kai, Tonica Glamourfool)",
+      "url": "https://drive.usercontent.google.com/download?id=12cFayaNjIVMg6eC2rZj6uUxkDVJ9lNeK&export=download&confirm=t",
+      "size": 19574268,
+      "sha256": "7CA8BF93119E13ECC44698108B57F5492065F3B293172DF8651A0AAEEA1F5D5A",
+      "files": 6,
       "zip_root": "music",
       "dir": "music/pack",
-      "why": "músicas opcionais (T071, T080, T081, T091), de terceiros: créditos em CREDITS.txt, no launcher e nos READMEs"
+      "why": "músicas opcionais (T071, T080, T081, T091, T096), de terceiros: créditos em CREDITS.txt, no launcher e nos READMEs"
     }
   ],
   "files": [
