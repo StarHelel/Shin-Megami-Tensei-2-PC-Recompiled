@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T071, T080, T081, T091: build the replacement music for the game (port/Taizo/src/taizo_bgm.c), on the user's PC.
+"""T071, T080, T081, T091, T096: build the replacement music for the game (port/Taizo/src/taizo_bgm.c), on the user's PC.
 
   battle_remix    "Battle Theme (Shin Megami Tensei II) - GaMetal Remix" by GaMetal
                   https://www.youtube.com/watch?v=a0TfDzOGcfY (original music: Tsukasa Masuko)
@@ -9,6 +9,8 @@
                   https://www.youtube.com/watch?v=e6N6oxS-rZ0 (music: Kenichi Tsuchiya)
   cathedral_nocturne  "Heretic Mansion - Shining Heaven" by Kenichi Tsuchiya, from Shin Megami Tensei III: Nocturne
                   https://www.youtube.com/watch?v=0dZvx9AVL3Q (uploaded by Megaten Music)
+  major_boss_remix  "Shin Megami Tensei II - Major Boss Battle [Remix]" by Tonica Glamourfool (Foolish Glamrock)
+                  https://www.youtube.com/watch?v=sIxl0STgcmg (original music: Tsukasa Masuko)
 
 Source: music/<name>.<mp3|m4a|webm|opus|ogg|flac|wav> (the user's own file), else the one in music/pack (the installer's
 download, deps.json "packs"). The loop points are times in the track, so any faithful copy of
@@ -21,7 +23,8 @@ Loops (50 ms crossfade in the runtime): the remix is at 144 BPM and repeats itse
 samples) later: 180.0 s back to 66.667 s, before the quiet ending. "Fiend" repeats itself 4233577 samples (96.0 s)
 later: 123.0 s back to 27.0 s. The Triple Mix repeats itself 3528859 samples (80.0 s) later: 145.0 s back to 65.0 s,
 before the long quiet ending. "Heretic Mansion" repeats itself 4088052 samples (92.7 s) later: 177.0 s back to 84.3 s,
-before its fade-out. The level is matched to the music each one replaces (dbfs, measured from the game's SPU
+before its fade-out. The boss remix is at 117 BPM and plays whole: its orchestral ending stops 128 bars (11579077 samples)
+after the beat first comes in, so 282.6 s goes back to 20.0 s, on that beat. The level is matched to the music each one replaces (dbfs, measured from the game's SPU
 output).
     python -I tools/music/make_music.py [<repo root>] [--out <dir>]
 """
@@ -49,6 +52,9 @@ TRACKS = (  # frames: the reference mp3 decoded at 44.1 kHz
     {"name": "cathedral_nocturne", "what": "a faixa \"Heretic Mansion\" do Nocturne", "kept": "a música original da catedral",
      "sha256": "19af62d83374a9920df569c38665270da8279373fa8f8b91bdd31e51e7a7cffe",
      "frames": 9736192, "loop": (7805700 - 4088052, 7805700), "dbfs": -21.6},  # -21.3 in the loop
+    {"name": "major_boss_remix", "what": "o remix do Tonica Glamourfool", "kept": "a música original dos chefes principais",
+     "sha256": "1c0081e2f4d2dc836e80fbfb76366f7ac5fe201c91dac7adb7f9b0deb03ad62d",
+     "frames": 12732416, "loop": (884000, 884000 + 11579077), "dbfs": -20.6},  # -20.4 in the loop
 )
 
 

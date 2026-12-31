@@ -120,12 +120,12 @@ Run $python @("$root\third_party\psxrecomp\psxrecomp_cli.py", 'generate', '--con
 Write-Output '@@STEP build'
 Run $python @("$root\third_party\psxrecomp\psxrecomp_cli.py", 'rebuild', '--config', "$proj\game.toml", '--project-root', $proj, '--build-dir', "$proj\build-release", '--no-pgo')
 
-# ---- 5. replacement battle music (T071, T080, T081, T091): music\<name>.mp3 -> build-release\music\<name>.tbgm (skipped without it).
+# ---- 5. replacement battle music (T071, T080, T081, T091, T096): music\<name>.mp3 -> build-release\music\<name>.tbgm (skipped without it).
 #         music\pack is the download (deps.json "packs"); the user's own files in music\ come first. Optional: without the
 #         download the game keeps its own music, and running the install again resumes it
 & { $ErrorActionPreference = 'Continue'; & $python -I "$root\tools\get_pack.py" $root --only music 2>&1 | ForEach-Object { "$_" } }
 if ($LASTEXITCODE -ne 0) { Write-Output 'AVISO: as músicas opcionais não foram baixadas; o jogo usa as originais. Rode a instalação de novo para tentar outra vez.' }
-if (Get-ChildItem "$root\music", "$root\music\pack" -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'battle_remix', 'fiend_nocturne', 'alice_triple_mix', 'cathedral_nocturne' }) {
+if (Get-ChildItem "$root\music", "$root\music\pack" -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -in 'battle_remix', 'fiend_nocturne', 'alice_triple_mix', 'cathedral_nocturne', 'major_boss_remix' }) {
     # FFmpeg only decodes it: the user's own, else the copy in third_party
     $f = $deps.files | Where-Object { $_.when -eq 'music' } | Select-Object -First 1
     $dst = "$root\$($f.unzip)"

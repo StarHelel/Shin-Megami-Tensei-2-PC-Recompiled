@@ -77,12 +77,13 @@ Todos vêm desligados. Valem a partir da próxima vez que o jogo for aberto.
 | Ghost Q, Sage of Time, Hell Biker, Matador | **"Fiend", de Kenichi Tsuchiya**, do *Shin Megami Tensei III: Nocturne* ([YouTube](https://www.youtube.com/watch?v=N411-lFRIKk), publicada por Megaten Music) | Música dos fiends |
 | Alice | **"Shin Megami Tensei If... & IMAGINE - Alice's Theme (Triple Mix)", do Yaoguai Kai**, música de Kenichi Tsuchiya ([YouTube](https://www.youtube.com/watch?v=e6N6oxS-rZ0)). O começo é baixinho: a batida entra depois de uns 15 segundos | Música da Alice |
 | Catedral das Sombras | **"Heretic Mansion - Shining Heaven", de Kenichi Tsuchiya**, do *Shin Megami Tensei III: Nocturne* ([YouTube](https://www.youtube.com/watch?v=0dZvx9AVL3Q), publicada por Megaten Music) | Música da catedral |
+| Chefes principais | **"Shin Megami Tensei II - Major Boss Battle [Remix]", de Tonica Glamourfool** ([YouTube](https://www.youtube.com/watch?v=sIxl0STgcmg), [canal](https://www.youtube.com/@Tonica_Glamourfool)) | Música dos chefes principais |
 
 Cada uma pode voltar para *Original* quando você quiser. O instalador baixa todas; se o download falhar, toca a música
 original, e instalar de novo tenta outra vez. As obras são dos seus autores, não do Taizo.
 
 Para usar a sua própria cópia, ponha a faixa completa, sem cortes, numa pasta `music` ao lado do `SMT2.exe`, com o nome
-`battle_remix`, `fiend_nocturne`, `alice_triple_mix` ou `cathedral_nocturne` (`.mp3`, `.m4a`, `.webm`, `.opus`, `.ogg`, `.flac` ou `.wav`): ela
+`battle_remix`, `fiend_nocturne`, `alice_triple_mix`, `cathedral_nocturne` ou `major_boss_remix` (`.mp3`, `.m4a`, `.webm`, `.opus`, `.ogg`, `.flac` ou `.wav`): ela
 vem antes do download. Depois clique em **Instalar**, ou rode `python -I tools\music\make_music.py` na pasta do Taizo.
 
 ## Calculadora de fusão
@@ -104,6 +105,8 @@ inglês).
   Composição: Kenichi Tsuchiya. Música original: Tsukasa Masuko.
 - Música da Catedral das Sombras: **Kenichi Tsuchiya** — ["Heretic Mansion - Shining Heaven"](https://www.youtube.com/watch?v=0dZvx9AVL3Q), do
   *Shin Megami Tensei III: Nocturne* © ATLUS. Música original: Tsukasa Masuko.
+- Música dos chefes principais: **Tonica Glamourfool** (Tonica ★GF★, Foolish Glamrock) — ["Shin Megami Tensei II - Major Boss Battle [Remix]"](https://www.youtube.com/watch?v=sIxl0STgcmg),
+  arranjo, mixagem e masterização próprios ([canal no YouTube](https://www.youtube.com/@Tonica_Glamourfool)). Música original: Tsukasa Masuko.
 - Base: [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp) (PolyForm Noncommercial).
 - Calculadora de fusão: resistências e descrições das habilidades do [megaten-fusion-tool](https://github.com/aqiu384/megaten-fusion-tool),
   de aqiu384 (domínio público).

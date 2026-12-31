@@ -1,4 +1,4 @@
-/* [TAIZO] T071, T080, T081, T091 — replacement music (user 2026-12-24, 2026-12-25, 2026-12-28).
+/* [TAIZO] T071, T080, T081, T091, T096 — replacement music (user 2026-12-24, 2026-12-25, 2026-12-28, 2026-12-31).
  *
  * The music of regular battles is replaced by "Battle Theme (Shin Megami Tensei II) - GaMetal Remix", by GaMetal
  * (https://www.youtube.com/watch?v=a0TfDzOGcfY); original music by Tsukasa Masuko. tools/music/make_music.py turns the
@@ -13,6 +13,9 @@
  * T091: the Cathedral of Shadows (file at sector 77726, "Jakyo Manor" by Tsukasa Masuko, slot 0x1A) gets "Heretic Mansion -
  * Shining Heaven", by Kenichi Tsuchiya, from Shin Megami Tensei III: Nocturne (https://www.youtube.com/watch?v=0dZvx9AVL3Q):
  * <exe dir>/music/cathedral_nocturne.tbgm.
+ * T096: every battle with the major boss song (file at sector 77770, the only copy on the disc, read into the regular battle
+ * song's place) gets "Shin Megami Tensei II - Major Boss Battle [Remix]", by Tonica Glamourfool (Foolish Glamrock)
+ * (https://www.youtube.com/watch?v=sIxl0STgcmg); original music by Tsukasa Masuko: <exe dir>/music/major_boss_remix.tbgm.
  *
  * The game's battle music is a SEQ (file 0x2F0) that stays in RAM from the title screen on (0x80188E28, the game's
  * sequence slot 0x1B), so an encounter starts it without reading the disc; slot 0x1A (0x80185628) gets the songs that
@@ -24,8 +27,8 @@
  * "playing" flag, read once per VBlank, so it also starts right after loading a state made in the middle of a battle.
  * It is mixed into the SPU output (spu_set_pcm_overlay), before the host volume.
  *
- * TAIZO_BATTLE_MUSIC, TAIZO_FIEND_MUSIC, TAIZO_ALICE_MUSIC and TAIZO_CATHEDRAL_MUSIC=original (launcher: Audio tab)
- * keep the game's own music; so does a missing file.
+ * TAIZO_BATTLE_MUSIC, TAIZO_FIEND_MUSIC, TAIZO_ALICE_MUSIC, TAIZO_CATHEDRAL_MUSIC and TAIZO_MAJOR_BOSS_MUSIC=original
+ * (launcher: Audio tab) keep the game's own music; so does a missing file.
  * Dev: TAIZO_WAV=<file> writes the final mix as raw stereo S16 44100 Hz. */
 #include <stdint.h>
 #include <stdio.h>
@@ -68,7 +71,7 @@ typedef struct {
     int16_t *pcm;
     uint32_t loop_start, loop_end;
 } Track;
-#define TRACKS 4u
+#define TRACKS 5u
 static Track g_track[TRACKS] = {
     {"TAIZO_BATTLE_MUSIC", L"music\\battle_remix.tbgm", 0, 0,
      {0x53455170u, 0x01000000u, 0xBB06E001u, 0x00020158u, 0xC10000C0u, 0x02C20001u, 0x0003C300u, 0xC50004C4u,
@@ -78,6 +81,9 @@ static Track g_track[TRACKS] = {
     {"TAIZO_CATHEDRAL_MUSIC", L"music\\cathedral_nocturne.tbgm", 0, 0,
      {0x53455170u, 0x01000000u, 0xCD08E001u, 0x0002049Bu, 0xC10000C0u, 0x07B00201u, 0x07B1007Fu, 0x2D90027Fu,
       0x4C91005Au, 0x3C5D003Cu, 0x005A2100u, 0x30004654u, 0x45907446u, 0x2D028E5Au, 0x4C910000u, 0x00300000u}},
+    {"TAIZO_MAJOR_BOSS_MUSIC", L"music\\major_boss_remix.tbgm", 0, 0,
+     {0x53455170u, 0x01000000u, 0xD307E001u, 0x00020434u, 0xC10000C0u, 0x04C20001u, 0x0003C300u, 0xB00202C4u,
+      0xB1007F07u, 0xB2007F07u, 0xB3007F07u, 0xB4007F07u, 0x90017F07u, 0x91005E24u, 0x93007D31u, 0x94005E30u}},
 };
 
 #define XFADE 2205u        /* 50 ms crossfade into the loop */
