@@ -16,6 +16,12 @@
  * traffic" is not the test: the calls that start a long operation arm a budget of card commands, and the status poll,
  * the end of the budget or 8 VBlanks without a command end it.
  *
+ * T098 — demon fusion (user 2026-12-31): pressing L2 (LT, ZL, E on the keyboard) skips the animation. Always on.
+ * Each capsule goes straight to the last frame of its last phase, where the game itself ends it, so the result, the
+ * accident and the stock are the game's own; until the result's message the runtime does not wait for real time.
+ * FUSION_SCENE is the scene's routine, called every frame, in a module the game loads from the disc for the Cathedral:
+ * other code may be at that address, so its first instructions are checked.
+ *
  * TAIZO_LOAD_TRACE=<file> logs, per run of VBlanks with disc or card activity, how long it took, and the CD commands. */
 #include <stdint.h>
 #include <stdio.h>
@@ -41,8 +47,23 @@
 
 #define IDLE_VBLANKS 8
 
+#define FUSION_SCENE 0x801E95D0u
+#define FUSION_STEP  0x801EBD54u  /* 0 the capsules, 1-2 an accident, 3-4 the new demon appears */
+#define FUSION_OOPS  2u           /* an accident's message, waiting for the player: normal speed */
+#define FUSION_RESULT 5u          /* its message */
+#define FUSION_TIMER 0x801EBD90u  /* steps 1 (an accident's flashes, up to 6) and 4 (frames after the beam, up to 31) */
+#define FUSION_LIGHT 0x801EBD5Cu  /* of the seal; 8 = at rest */
+#define FUSION_BEAM  0x801D0E90u  /* half: 0 = the beam of light is over */
+#define FUSION_LOADED 0x801D0E94u /* 1 = the new demon and the beam came from the disc (asked for as the first capsule ends) */
+#define CAPSULES     0x801EBBC4u  /* 3 of them, 0x40 bytes each */
+#define PAD_HELD     0x80123F54u  /* the first player's buttons, as the game keeps them (bytes swapped) */
+#define PAD_L2       0x0001u
+
 extern int sio_get_mc_cmd_count(void);
 extern int (*psx_fast_pace_hook)(void);
+extern uint32_t psx_read_word(uint32_t addr);
+extern void psx_write_word(uint32_t addr, uint32_t val);
+extern void psx_write_byte(uint32_t addr, uint8_t val);
 extern void mod_register_frame_hook(void (*hook)(void));
 extern unsigned long long GetTickCount64(void);
 
@@ -113,6 +134,47 @@ static int fast_card(void) {
     return g_budget > 0;
 }
 
+static int g_card_on;
+static int g_skip_on;   /* L2 was pressed in this fusion */
+static int g_hurry;     /* skipping, and not waiting for the player */
+static int g_scene_vbl; /* VBlanks left since the scene last ran */
+
+static void skip_fusion(void) {
+    const uint32_t step = psx_read_word(FUSION_STEP), timer = psx_read_word(FUSION_TIMER);
+    if (step == 1 && timer < 5) psx_write_word(FUSION_TIMER, 5);
+    if (step == 4 && timer < 30 && !(psx_read_word(FUSION_BEAM) & 0xFFFFu)) psx_write_word(FUSION_TIMER, 30);
+    for (uint32_t c = CAPSULES; step == 0 && c < CAPSULES + 3 * 0x40; c += 0x40) {
+        if (!psx_read_word(c + 0x34) || psx_read_word(c + 0x38) >= 4) continue;  /* not its turn, or ending */
+        if (c != CAPSULES && !psx_read_word(FUSION_LOADED)) break;
+        psx_write_byte(psx_read_word(c) + 0x1D, 0);  /* the demon inside is gone */
+        psx_write_word(c + 0x18, 0x80);              /* its light, at rest */
+        psx_write_word(FUSION_LIGHT, 8);
+        psx_write_word(c + 0x30, 30);                /* frames of the last phase: one left */
+        psx_write_word(c + 0x38, 4);
+    }
+}
+
+static int on_fusion_scene(CPUState *cpu) {
+    static int held = 1;
+    const int l2 = (psx_read_word(PAD_HELD) & PAD_L2) != 0;
+    (void)cpu;
+    if (g_scene_vbl == 0) held = 1;  /* a new scene: only a new press counts */
+    if (l2 && !held) g_skip_on = 1;
+    held = l2;
+    const uint32_t step = psx_read_word(FUSION_STEP);
+    if (step >= FUSION_RESULT) g_skip_on = 0;
+    if (g_skip_on) skip_fusion();
+    g_hurry = g_skip_on && step != FUSION_OOPS;
+    g_scene_vbl = IDLE_VBLANKS;
+    return 0;  /* the original runs */
+}
+
+static int fast_pace(void) {
+    const int card = g_card_on && fast_card();
+    if (g_scene_vbl > 0 && --g_scene_vbl == 0) g_skip_on = g_hurry = 0;
+    return card || g_hurry;
+}
+
 static void trace_vblank(void) {
     static struct { int on, gap, count; uint32_t first, last; unsigned long long t0, t1; } run[2];
     static int last_cmd;
@@ -144,8 +206,13 @@ __attribute__((constructor)) static void taizo_loading_register(void) {
     }
     if (g_divisor > 1 || g_trace) func_override_add("taizo.fast_loading", SMT2_CD_COMMAND, cd_command, 0);
 
+    psx_fast_pace_hook = fast_pace;
+    static const uint32_t words[] = {0x27BDFFB8u, 0x3C02801Du, 0x3C05801Fu, 0x8CA4BD88u};
+    func_override_add_guarded("taizo.skip_fusion", FUSION_SCENE, on_fusion_scene, words, 4, 0);
+
     e = getenv("TAIZO_FAST_CARD");
     if (e && !strcmp(e, "off")) return;
+    g_card_on = 1;
     static const struct { const char *id; uint32_t addr; FuncOverrideFn fn; } hooks[] = {
         {"taizo.card_init", SMT2_BU_INIT, on_bu_init},     {"taizo.card_info", SMT2_CARD_INFO, on_card_info},
         {"taizo.card_load", SMT2_CARD_LOAD, on_card_load}, {"taizo.card_open", SMT2_OPEN, on_open},
@@ -154,5 +221,4 @@ __attribute__((constructor)) static void taizo_loading_register(void) {
         {"taizo.card_find", SMT2_FIND_FILES, on_find_files},
     };
     for (size_t i = 0; i < sizeof hooks / sizeof *hooks; i++) func_override_add(hooks[i].id, hooks[i].addr, hooks[i].fn, 0);
-    psx_fast_pace_hook = fast_card;
 }

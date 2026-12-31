@@ -42,6 +42,8 @@ DLSS: **o instalador confere e baixa** o que faltar; a aba **Instalação** do l
   continuam em 4:3, e o launcher permite voltar o jogo todo para 4:3.
 - **Carregar e salvar mais rápido**: dados do disco em até 16x (8x por padrão; filmes e vozes ficam na velocidade
   original) e memory card sem a espera do PS1. Os dois podem ser desligados no launcher.
+- **Animação de fusão pulável**: aperte L2 (LT, ZL ou a tecla E no teclado) durante a cena de fusão para ir direto ao
+  resultado.
 - **Todos os inimigos visíveis, cada um com a sua barra de HP**: o original desenha um sprite por grupo de inimigos; aqui
   cada inimigo tem o próprio sprite, com a barra e o HP atual acima. Chefes não têm barra: com menos de 20% do HP, piscam em vermelho de forma suave.
 - **O nome do herói mostra o alinhamento.** Em todas as telas da interface o nome fica azul em Law, vermelho em Chaos e na cor original em Neutral, e muda na hora em que o alinhamento muda. Nas mensagens e nos diálogos o nome continua na cor do texto.

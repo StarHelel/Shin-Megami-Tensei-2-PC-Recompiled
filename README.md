@@ -43,6 +43,8 @@ checks for and downloads** whatever is missing; the launcher's **Install** tab s
   the launcher can put the whole game back in 4:3.
 - **Faster loading and saving**: disc data at up to 16x (8x by default; movies and voices keep their speed) and a memory
   card without the PS1's wait. Both can be turned off in the launcher.
+- **Skippable fusion animation**: press L2 (LT, ZL or E on the keyboard) during the demon fusion scene to go straight to
+  the result.
 - **Every enemy visible, with its own HP bar**: the original draws one sprite per enemy group; here each enemy has its own
   sprite, with an HP bar and its current HP above it. Bosses have no bar: under 20% HP they glow red, softly.
 - **The hero's name shows your alignment.** On every interface screen the name is blue for Law, red for Chaos and the original colour for Neutral, and it changes the moment your alignment does. Names inside messages and dialogue keep the text colour.
