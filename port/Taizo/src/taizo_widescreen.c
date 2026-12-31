@@ -25,6 +25,9 @@
 #define HUD_DRAW    0x8003D48Cu /* moon phase, MAG, Macca, compass */
 #define DIALOG_DRAW 0x8003E690u /* the message box, growing from the middle when it opens */
 #define PARTY_DRAW  0x8003FD2Cu /* the six panels */
+#define PLACE_DRAW  0x80025CA0u /* the painted place, called every frame: a picture of any size, and some places' lights */
+#define PACKET_3D   0x801DE130u /* the 3D library's packets, taken by adding to this pointer; the place is made there */
+#define EFFECT_DRAW 0x800A628Cu /* the running effect over the view (fog, machines, teleports...), every frame */
 #define KEYPAD_DRAW 0x8003CAC4u /* the keypad for door codes and for buying coins */
 #define MAP_COMPASS 8189        /* first of the front layers of the map: arrows and compass */
 #define PANELS_LO   0x0EB380u   /* their name pictures (fixed packets) */
@@ -51,14 +54,16 @@ extern int gl_renderer_get_wide_fast(void);
 extern uint32_t psx_read_word(uint32_t addr);
 extern void mod_register_frame_hook(void (*hook)(void));
 
-enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, PANEL, GRID, STAY };
-enum { BY_HUD = 1, BY_PARTY, BY_DIALOG, BY_KEYPAD };
+enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, ZOOM_VIEW, PANEL, GRID, STAY };
+enum { BY_HUD = 1, BY_PARTY, BY_DIALOG, BY_KEYPAD, BY_EFFECT };
 
 static uint8_t g_rule[0x200000 >> 2];
 static uint32_t g_marked[8192];
 static int g_marks, g_wide;
-static struct { uint32_t lo, hi; int by; } g_range[8];
+static struct { uint32_t lo, hi; int by; } g_range[16];
 static int g_ranges;
+static struct { uint32_t lo, hi; } g_place[2];   /* the painted place in each of the two frames' packets */
+static int g_place_next;
 
 static int sx(uint32_t w) { return (int)((int32_t)(w << 21) >> 21); }
 static int sy(uint32_t w) { return (int)((int32_t)(w << 5) >> 21); }
@@ -139,13 +144,21 @@ static int on_prim(uint32_t source, uint32_t *w, int count, int pass) {
     case WIDEN:
         for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) w[i] = xy(widen(sx(w[i])), sy(w[i]));
         return 0;
-    case ZOOM: {
-        /* the painted places are only as wide as the old view: the same zoom both ways, from the bottom middle */
+    case ZOOM:
+    case ZOOM_VIEW: {
+        /* the painted places are only as wide as the old view: the same zoom both ways, from the bottom middle, which
+         * the interface's list counts from the corner of the screen */
+        const int ox = rule == ZOOM ? 0 : 160, oy = rule == ZOOM ? 56 : 136;
         const int x = sx(w[1]), y = sy(w[1]), x2 = x + (int)(w[3] & 0xFFFF), y2 = y + (int)(w[3] >> 16);
-        const int nx = x * WIDE_W / VIEW_W, ny = 56 + (y - 56) * WIDE_W / VIEW_W;
+        const int nx = ox + (x - ox) * WIDE_W / VIEW_W, ny = oy + (y - oy) * WIDE_W / VIEW_W;
+        if (op < 0x60) {
+            for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++)
+                w[i] = xy(ox + (sx(w[i]) - ox) * WIDE_W / VIEW_W, oy + (sy(w[i]) - oy) * WIDE_W / VIEW_W);
+            return 0;
+        }
         w[1] = xy(nx, ny);
-        psx_wide_rect_w = x2 * WIDE_W / VIEW_W - nx;
-        psx_wide_rect_h = 56 + (y2 - 56) * WIDE_W / VIEW_W - ny;
+        psx_wide_rect_w = ox + (x2 - ox) * WIDE_W / VIEW_W - nx;
+        psx_wide_rect_h = oy + (y2 - oy) * WIDE_W / VIEW_W - ny;
         return 0;
     }
     default: return 0;
@@ -211,6 +224,7 @@ static int box_rule(int layer, const Shape *s) {
 static int interface_rule(int layer, uint32_t node, const Shape *s) {
     const int by = made_by(node), rect = s->op >= 0x60;
     const int mid = (s->x0 + s->x1) / 2;
+    if (by == BY_EFFECT) return ZOOM_VIEW;
     if (layer == 21 && rect) {   /* the frame: 16-pixel columns, 64-pixel top and bottom tiles */
         /* only those: the last column of a line of text is 16 wide too */
         if (s->w == 16 && (s->x0 == 0 || s->x0 == 304)) return s->x0 == 0 ? LEFT : RIGHT;
@@ -263,15 +277,16 @@ static int in_battle(void) {
 }
 
 /* The other list, its origin in the middle of the view: the 3D place, a painted place, or the map. */
-static int scene_rule(int layer, const Shape *s) {
+static int scene_rule(int layer, uint32_t node, const Shape *s) {
     const int rect = s->op >= 0x60, line = s->op >= 0x40 && !rect;
-    if (g_battle) {
-        /* The painted place behind a battle gets the zoom (by its size: hits shake it). Demons and magic keep their
-         * own size and place, the ones the HP bars and the 3D places' battles go by (T087). */
-        if (rect && s->h == 124 && (s->w == 256 || s->w == 36)) return ZOOM;
-    } else if (rect && s->x0 == -146 && s->w == 256) {
-        g_scene = PAINTED;
-    }
+    /* The painted place, known by the routine that made it: its size changes (124 or 248 high...), hits shake it, and
+     * some places have lights over it (T097). In a battle only it gets the zoom: demons and magic keep their own size
+     * and place, the ones the HP bars and the 3D places' battles go by (T087). */
+    for (int i = 0; i < 2; i++)
+        if (node >= g_place[i].lo && node < g_place[i].hi) {
+            if (!g_battle) g_scene = PAINTED;
+            return ZOOM;
+        }
     if (!rect && !line && !(s->op & 4) && s->x0 == -144 && s->x1 == 144 && s->y0 == -64 && s->y1 == 56) {
         g_scene = MAP;
         return SCENE_EDGES;
@@ -323,7 +338,7 @@ void taizo_widescreen_list(uint32_t ot, int frame_list) {
                 s.y1 = s.y0 + s.h;
             }
             if (frame_list && layer == 21 && op >= 0x60 && s.w == 16 && (s.x0 == 0 || s.x0 == 304)) frame_pieces++;
-            mark(a + 4u * (uint32_t)i, frame_list ? interface_rule(layer, a, &s) : scene_rule(layer, &s));
+            mark(a + 4u * (uint32_t)i, frame_list ? interface_rule(layer, a, &s) : scene_rule(layer, a, &s));
             i += n;
         }
         if (head & 0x800000u) break;
@@ -349,7 +364,19 @@ static int on_party(CPUState *cpu) { keep_range(cpu, BY_PARTY); return 1; }
 
 static int on_dialog(CPUState *cpu) { keep_range(cpu, BY_DIALOG); return 1; }
 
+static int on_effect(CPUState *cpu) { keep_range(cpu, BY_EFFECT); return 1; }
+
 static int on_keypad(CPUState *cpu) { keep_range(cpu, BY_KEYPAD); return 1; }
+
+/* The two frames' packets are apart from each other. Without a painted place the routine makes nothing: an empty range. */
+static int on_place(CPUState *cpu) {
+    const uint32_t lo = psx_read_word(PACKET_3D) & 0x1FFFFFu;
+    func_override_call_original(cpu);
+    g_place[g_place_next].lo = lo;
+    g_place[g_place_next].hi = psx_read_word(PACKET_3D) & 0x1FFFFFu;
+    g_place_next ^= 1;
+    return 1;
+}
 
 static int is_wide(void) { return g_wide; }
 
@@ -379,5 +406,7 @@ __attribute__((constructor)) static void taizo_widescreen_register(void) {
     func_override_add("taizo.wide.hud", HUD_DRAW, on_hud, 0);
     func_override_add("taizo.wide.dialog", DIALOG_DRAW, on_dialog, 0);
     func_override_add("taizo.wide.party", PARTY_DRAW, on_party, 0);
+    func_override_add("taizo.wide.place", PLACE_DRAW, on_place, 0);
+    func_override_add("taizo.wide.effect", EFFECT_DRAW, on_effect, 0);
     func_override_add("taizo.wide.keypad", KEYPAD_DRAW, on_keypad, 0);
 }
