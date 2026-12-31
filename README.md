@@ -95,6 +95,12 @@ download. Then click **Install**, or run `python -I tools\music\make_music.py` i
 demon fusion, including all three-demon recipes, with the rules taken from the game's own code. They are built from
 your disc, so they are not in the download: see [tools/fusion/README.md](tools/fusion/README.md).
 
+## Cheat Engine table
+
+A table that edits the six skills of each demon in the party (MAGIC and EXTRA), choosing them by name. It is made from
+your disc, so it is not in the download: `python tools/cheatengine/make_ct.py disc/smt2_en.bin SMT2Skills.CT`. Attach
+Cheat Engine to `Taizo.exe` with the game running and tick the first line. Its labels are in Portuguese.
+
 ## Credits
 
 - *Shin Megami Tensei II* © ATLUS.

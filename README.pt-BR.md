@@ -95,6 +95,12 @@ mostram todas as fusões, inclusive as receitas com três demônios, com as regr
 montados a partir do seu disco, então não vêm no download: veja [tools/fusion/README.md](tools/fusion/README.md) (em
 inglês).
 
+## Tabela do Cheat Engine
+
+Edita as seis skills de cada demônio do grupo (MAGIC e EXTRA), escolhidas pelo nome. É feita a partir do seu disco,
+então não vem no download: `python tools/cheatengine/make_ct.py disc/smt2_en.bin SMT2Skills.CT`. Com o jogo aberto,
+anexe o Cheat Engine ao `Taizo.exe` e marque a primeira linha.
+
 ## Créditos
 
 - *Shin Megami Tensei II* © ATLUS.
