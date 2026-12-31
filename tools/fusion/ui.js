@@ -273,6 +273,25 @@ function condCard(d) {
 }
 const cost = s => s.cost > 1000 ? s.cost - 1000 + " MP" : "–";
 const INH = { 2: "Fire", 3: "Ice", 4: "Electricity", 5: "Force", 6: "Nerve", 7: "Expel", 8: "Death", 9: "Curse", 10: "Bind", 15: "Almighty and support" };
+/** Skills that demon `d` may get from its ingredients, by the rules of E.inherit and the free places it has. */
+function heritable(d) {
+  if (E.lockOut[d.id] === -1) return [];
+  const type = T.inherit[d.id], st = s => T.skillType[s], S = new Set();
+  const main = d.sk.filter(s => s < 0x40 && st(s) !== 15 && st(s) === type), free = 6 - d.sk.length;
+  for (const p of LIST) if (E.lockIn[p.id] !== -1) for (const s of p.sk) {
+    if (d.sk.includes(s)) continue;
+    if (free && s >= 0x24 && s < 0x3a) S.add(s);
+    if (T.inherit[p.id] === type && s < 0x40 && st(s) === type && (free || main.some(x => x < s))) S.add(s);
+  }
+  return [...S].sort((a, b) => a - b);
+}
+const gains = (d, ids) => E.inherit(d.id, ids, ids.map(x => BY[x].sk)).filter(s => !d.sk.includes(s));
+function heritCard(d) {
+  if (E.lockOut[d.id] === -1) return "";
+  const H = heritable(d), free = 6 - d.sk.length;
+  return `<h3 style="margin-top:16px">Skills it can inherit</h3><p class="sub" style="margin:0 0 8px">${free ? `${free} of its 6 skill places ${free > 1 ? "are" : "is"} free. A fused ${esc(nm(d))} fills ${free > 1 ? "them" : "it"} with skills from its ingredients, so in the game it can know more than the list above.` : "All its 6 skill places are taken" + (H.length ? ", but a skill of its type can replace a weaker one." : ", so it inherits nothing.")}${H.length ? " Select a skill to see the recipes that give it." : ""}</p>
+  <div class="chips">${H.map(k => `<button class="tag w inh" data-s="${k}" title="${esc(SK[k].effect || SK[k].element)}">${esc(SK[k][mode])}</button>`).join("")}</div>`;
+}
 const box = (k, v, c = "") => `<div class="st"><small>${k}</small><span class="${c}">${v}</span></div>`;
 let cache = {};
 function pDemon() {
@@ -282,12 +301,14 @@ function pDemon() {
   <div class="card"><h3>Stats</h3><div class="stats">${box("HP", d.hp)}${box("MP", d.mp)}${box("CP", d.cp)}${ST.map((k, i) => box(k, d.stats[i])).join("")}</div>
   <div class="stats" style="margin-top:8px">${["Attack", "Min hits", "Max hits", "Phys. atk", "Phys. hit", "Defense", "Evasion", "Mag. atk", "Mag. hit"].map((k, i) => box(k, d.atks[i])).join("")}</div><div class="sub" style="margin:10px 0 0">Drop: ${esc(drop(d))} · Inherits: ${INH[T.inherit[d.id]]}</div></div>
   <div class="card"><h3>Damage taken</h3><div class="stats">${[...d.resists].map((c, i) => box(RE[i], RES[c], rc(c))).join("")}</div></div></div>
-  <div class="card"><h3>Skills</h3>${d.sk.length ? `<table class="cards ds"><tbody>${d.sk.map(k => { const s = SK[k]; return `<tr><td><b>${esc(s[mode])}</b></td><td>${s.element}</td><td>${cost(s)}</td><td>${s.power ? "Power " + s.power : ""}</td><td>${esc(s.effect || "")}</td><td>${esc(s.target || "")}</td></tr>`; }).join("")}</tbody></table>` : '<span class="sub">No skills.</span>'}</div>
+  <div class="card"><h3>Its own skills</h3>${d.sk.length ? `<table class="cards ds"><tbody>${d.sk.map(k => { const s = SK[k]; return `<tr><td><b>${esc(s[mode])}</b></td><td>${s.element}</td><td>${cost(s)}</td><td>${s.power ? "Power " + s.power : ""}</td><td>${esc(s.effect || "")}</td><td>${esc(s.target || "")}</td></tr>`; }).join("")}</tbody></table>` : '<span class="sub">No skills.</span>'}${heritCard(d)}</div>
   <div class="tabs" id="tabs" role="tablist"></div><div id="rec"></div>`;
   const no = E.lockOut[d.id] === -1, nouse = E.lockIn[d.id] === -1;
   const TB = [["f2", "How to fuse: 2 demons", no], ["f3", "How to fuse: 3 demons", no], ["fr", "Random 3-demon", !pool().includes(d.id)],
     ["u2", "Use with 1 demon", nouse], ["u3", "Use with 2 demons", nouse]].filter(x => !x[2]);
   if (!TB.length) return;
+  V.inh = "";
+  app.querySelectorAll(".inh").forEach(b => { b.onclick = () => { V.inh = b.dataset.s; if (V.tab !== "f3") V.tab = "f2"; show(); $("#tabs").scrollIntoView({ behavior: "smooth" }); }; });
   if (!TB.some(t => t[0] === V.tab)) V.tab = TB[0][0];
   const show = () => {
     $("#tabs").innerHTML = TB.map(([k, t]) => `<button role="tab" data-t="${k}" class="${V.tab === k ? "on" : ""}">${t}</button>`).join("");
@@ -330,7 +351,9 @@ const oddsHtml = (odds, max = 8) => { // the likeliest results; the rest opens o
 document.addEventListener("click", e => { const b = e.target.closest("[data-more]"); if (b) b.outerHTML = b.dataset.more; });
 function table(d, tab, R) {
   const tri = !!R.R, use = tab[0] === "u", n = tri ? R.R.length : R.length, get = x => tri ? unpack(R, x) : R[x];
-  const o = { q: "", max: "", sort: use ? "res" : "sum", cond: false }, PP = 100, lv = E.lvl;
+  const o = { q: "", max: "", sort: use ? "res" : "sum", cond: false, inh: "" }, PP = 100, lv = E.lvl;
+  const H = tab === "f2" || tab === "f3" ? heritable(d) : [];
+  if (H.includes(+V.inh)) o.inh = V.inh;
   let page = 0, ix = [];
   const intro = {
     f2: "", f3: "The order of the three demons does not matter, unless a recipe says so. Triples with a human can also give this demon by chance: try them in the Calculator.",
@@ -341,6 +364,7 @@ function table(d, tab, R) {
   <div class="bar"><input type="search" id="rq" placeholder="Filter: ingredient${use ? " or result" : ""}" class="q" style="width:220px" aria-label="Filter recipes" title="Separate several demons with a comma">
   <label>Ingredients up to level <input id="rm" type="number" min="1" max="99" style="width:74px"></label>
   <label>Sort by <select id="rs">${use ? '<option value="res">Result level, high to low</option><option value="resl">Result level, low to high</option>' : ""}<option value="sum">Lowest total level</option><option value="max">Lowest top level</option><option value="race">Ingredient race</option></select></label>
+  ${H.length ? `<label>Inherits <select id="ri"><option value="">Any skill</option>${H.map(k => `<option value="${k}">${esc(SK[k][mode])}</option>`).join("")}</select></label>` : ""}
   <label><input type="checkbox" id="rc"> Hide recipes with story conditions</label><span class="count" id="rn"></span></div>
   <table class="cards rec"><thead id="rh"></thead><tbody id="rb"></tbody></table><div class="pager" id="rp"></div>`;
   const top = r => r.odds ? Math.max(...Object.keys(r.odds).map(x => +x === E.FAIL ? 0 : lv[+x])) : r.r === E.RANDOM ? -1 : lv[r.r];
@@ -356,6 +380,7 @@ function table(d, tab, R) {
       const r = get(x), I = use ? r.i.filter(y => y !== d.id) : r.i;
       if ((o.cond && r.m) || I.some(y => lv[y] > mx)) continue;
       if (S.length && !S.every(s => I.some(y => s[y]) || (use && (r.odds ? Object.keys(r.odds).some(y => s[+y]) : s[r.r])))) continue;
+      if (o.inh && !gains(d, r.i).includes(+o.inh)) continue;
       let sum = 0, m = 0, race = 0;
       for (const y of I) { sum += lv[y]; if (lv[y] > m) m = lv[y]; race = race * 256 + y; }
       const t = use ? top(r) : 0;
@@ -368,11 +393,11 @@ function table(d, tab, R) {
   const result = r => r.odds ? oddsHtml(r.odds) : r.r === E.RANDOM ? `<span class="tag">${r.i.some(isHu) ? "Random: see the Calculator" : `Random: 1 of ${pool().length} demons`}</span>` : link(r.r);
   const show = () => {
     const odd = tab === "f2" && R.some(r => r.p), k = (tri ? 3 : 2) - (use ? 1 : 0);
-    $("#rh").innerHTML = `<tr>${Array.from({ length: k }, (_, i) => `<th>${use ? "Add" : "Ingredient " + (i + 1)}</th>`).join("")}${use ? "<th>Result</th>" : ""}${odd ? "<th>Chance</th>" : ""}<th>Notes</th></tr>`;
+    $("#rh").innerHTML = `<tr>${Array.from({ length: k }, (_, i) => `<th>${use ? "Add" : "Ingredient " + (i + 1)}</th>`).join("")}${use ? "<th>Result</th>" : ""}${odd ? "<th>Chance</th>" : ""}${H.length ? "<th>Inherits</th>" : ""}<th>Notes</th></tr>`;
     $("#rb").innerHTML = ix.slice(page * PP, page * PP + PP).map(x => {
       const r = get(x), L = use ? r.i.filter(y => y !== d.id) : r.i;
-      return `<tr>${L.map(y => `<td class="c-ing">${link(y)}</td>`).join("")}${use ? `<td class="c-res">${result(r)}</td>` : ""}${odd ? `<td class="c-pct${r.p ? "" : " sure"}">${r.p ? chance(r.p) : "Always"}</td>` : ""}<td class="c-note">${tags(r.m)}${r.o ? ` <span class="tag" title="The game checks the first step of this fusion only against the first two demons picked">Pick ${N(r.i[2])} last</span>` : ""}${!tri && isEl(r.i[0]) && isEl(r.i[1]) && r.i[0] !== r.i[1] ? ` <span class="tag" title="Two elements give the best demon of a race near your hero's level">For a level ${hero} hero</span>` : ""}</td></tr>`;
-    }).join("") || `<tr><td colspan="5" class="empty">${n ? "No recipe matches these filters." : "No recipe gives this demon."}</td></tr>`;
+      return `<tr>${L.map(y => `<td class="c-ing">${link(y)}</td>`).join("")}${use ? `<td class="c-res">${result(r)}</td>` : ""}${odd ? `<td class="c-pct${r.p ? "" : " sure"}">${r.p ? chance(r.p) : "Always"}</td>` : ""}${H.length ? `<td class="c-inh">${gains(d, r.i).map(s => `<span class="tag w">${esc(SK[s][mode])}</span>`).join(" ")}</td>` : ""}<td class="c-note">${tags(r.m)}${r.o ? ` <span class="tag" title="The game checks the first step of this fusion only against the first two demons picked">Pick ${N(r.i[2])} last</span>` : ""}${!tri && isEl(r.i[0]) && isEl(r.i[1]) && r.i[0] !== r.i[1] ? ` <span class="tag" title="Two elements give the best demon of a race near your hero's level">For a level ${hero} hero</span>` : ""}</td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="empty">${n && o.inh ? "No recipe here gives this skill when each ingredient knows only its own skills. An ingredient that inherited it before can still pass it on." : n ? "No recipe matches these filters." : "No recipe gives this demon."}</td></tr>`;
     $("#rn").textContent = ix.length === n ? `${num(n)} recipe${n === 1 ? "" : "s"}` : `${num(ix.length)} of ${num(n)} recipes`;
     const P = Math.ceil(ix.length / PP);
     $("#rp").innerHTML = P > 1 ? `<button class="btn" data-g="0">First</button><button class="btn" data-g="${page - 1}">Previous</button>Page ${num(page + 1)} of ${num(P)}<button class="btn" data-g="${page + 1}">Next</button><button class="btn" data-g="${P - 1}">Last</button>` : "";
@@ -387,6 +412,7 @@ function table(d, tab, R) {
   $("#rm").oninput = e => { o.max = e.target.value; later(); };
   $("#rs").value = o.sort;
   $("#rs").onchange = e => { o.sort = e.target.value; filter(); };
+  if (H.length) { $("#ri").value = o.inh; $("#ri").onchange = e => { V.inh = o.inh = e.target.value; filter(); }; }
   $("#rc").onchange = e => { o.cond = e.target.checked; filter(); };
   filter();
 }
@@ -579,7 +605,7 @@ function pRules() {
     `<b>"Random" in the chart:</b> any demon below your hero's level, all equally likely.`,
     "<b>Pick order:</b> the game compares the first step's result only with the first two demons picked. In some triples, the demon picked last decides if the fusion works. The recipes say so."])}
   <h3>Skills</h3><p>The new demon has its own skills and inherits others until it has six.</p>
-  ${ul(["First come elemental skills of its own type, from ingredients of that same type. Each demon's page shows its type.", "Then come support and healing skills from any ingredient.", "Skills that come later in the game's list go first."])}
+  ${ul(["First come elemental skills of its own type, from ingredients of that same type. Each demon's page shows its type.", "Then come support and healing skills from any ingredient.", "Skills that come later in the game's list go first.", "The recipes show what is inherited when each ingredient knows only its own skills. What an ingredient inherited before can pass on too."])}
   <h3>Accidents</h3><p>Each fusion has a 1 in 256 chance of going wrong and giving a random demon. With two ingredients, its level is up to 15 above your hero's. With three, up to 25 above. It never reaches level 75.</p>
   <h3>Demons with special conditions</h3>${ul(uniq(E.FLAGS).map(f => {
     const all = E.FLAGS.filter(g => COND[g].h === COND[f].h), used = LIST.filter(d => inNeed(d.id).some(g => all.includes(g))).length;

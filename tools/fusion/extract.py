@@ -21,6 +21,9 @@ DEMONS, NDEMON, SKILLS = 0x801046DE, 255, 0x80112760    # 32 and 6 bytes each
 SPECIES, FIRST, LOCK_OUT, LOCK_IN = 0x801FBF2C, 0x801FBF90, 0x801FBE20, 0x801FBE70
 # Skills that always come together, so elimination cannot tell them apart (the lists have the same order).
 TWINS = {138: "Autofire", 139: "Shrapnel", 124: "Needle Rush", 107: "Stone Bite"}
+RESIST = 0x801172AC                                     # 16 resistances of 4 bits for each type (demon record +0x0D)
+# Where the game's code disagrees with the site: Howl moves the moon 4 phases (0x80082180).
+FIXES = {"Howl": {"effect": "Advance Moon by 4 phases"}}
 TREE, LEAF = 0x80117EC4, 0x801187A4                     # the game's text compression: a 16-way Huffman tree
 
 
@@ -84,21 +87,22 @@ def main(disc, site, out):
     load = lambda n: json.loads((site / n).read_text(encoding="utf8"))
     sdem, sskill, comp = load("demon-data.json"), load("skill-data.json"), load("comp-config.json")
     gname, grace = g.names(0x80102962, NDEMON, False), g.names(0x801043F8, 41, False)
-    gskill, gitem = g.names(0x80113486, 160, True), g.names(0x80114952, 256, True)
+    gskill, gitem = g.names(0x80113486, 160, True), g.names(0x80114952, 300, True)
     assert gname[0] == "Satan" and gname[251] == "Slime" and grace[35] == "Tyrant" and gskill[1] == "Agilao", "names moved"
 
     first = list(g.ex(FIRST, 41))
     tribe, k = list(g.ex(SPECIES, 48)), {}
     for n, v in sdem.items():
         k.setdefault((v["stats"][0], v["stats"][1]), []).append(n)
-    demons, seen, ids_of, race_site, items = [], set(), {}, {}, {}
+    demons, seen, ids_of, race_site, res = [], set(), {}, {}, {}
     for i in range(NDEMON):
         r = g.ex(DEMONS + 32 * i, 32)
         hp, mp = struct.unpack_from("<HH", r, 1)
         race = next(j for j in range(1, 41) if i < first[j])
         e = {"id": i, "race": race, "lvl": r[0], "lc": 0 if r[11] < 0x70 else 1 if r[11] < 0x90 else 2,
-             "game": gname[i], "hp": hp, "mp": mp, "sk": [x for x in r[16:22] if x != 255],
-             "drop": None if r[25] == 255 else gitem[r[25]]}
+             "game": gname[i], "hp": hp, "mp": mp, "sk": [x for x in r[16:22] if x != 255]}
+        item = r[25] | (r[29] & 1) << 8                  # 9 bits: the gems are 288 to 299
+        e["drop"] = None if r[25] == 255 else gitem[item]
         near = k.get((hp, mp), [])
         s = next((n for n in near if sdem[n]["lvl"] == r[0]), near[0] if near else None)
         if s:
@@ -106,8 +110,12 @@ def main(disc, site, out):
             v = sdem[s]
             seen.add(s)
             race_site.setdefault(race, v["race"])
+            # What the site says must agree with the game: CP, and one text per value of the resistance table.
+            assert v["stats"][2] == r[27], f"CP of {s}"
+            low = [n for b in g.ex(RESIST + 8 * r[13], 8) for n in (b >> 4, b & 15)]
+            assert all(res.setdefault(n, c) == c for n, c in zip(low, v["resists"])), f"resistances of {s}"
             e.update(site=s, stats=list(r[5:11]), cp=v["stats"][2], atks=v["atks"], resists=v["resists"],
-                     align=v["align"], dropSite=v.get("drop"))
+                     align=v["align"], dropSite=e["drop"] if item >= 288 else v.get("drop"))
             for x in e["sk"]:
                 ids_of.setdefault(x, []).append(set(v["skills"]))
             if len(e["sk"]) != len(v["skills"]):
@@ -143,6 +151,9 @@ def main(disc, site, out):
         n = skill_site.get(x) or (byname.get(fold(gskill[x])) if byname.get(fold(gskill[x])) not in used else None)
         used.add(n)
         rec = dict(sskill.get(n, {}), id=x, game=gskill[x], site=n or gskill[x])
+        if x < 0x68 and rec.get("cost", 0) > 1000:
+            assert rec["cost"] - 1000 == g.ex(SKILLS + 6 * x + 3, 1)[0], f"cost of {gskill[x]}"
+        rec.update(FIXES.get(gskill[x], {}))
         if n or x in cand:
             skills.append(rec)
     for n, v in sskill.items():

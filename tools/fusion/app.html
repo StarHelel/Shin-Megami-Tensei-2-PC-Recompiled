@@ -43,7 +43,7 @@ tr.race small{color:var(--dim);font-weight:400;margin-left:8px}
 .lnk:hover .nm{text-decoration:underline}
 .lnk small{color:var(--dim);margin-left:6px}
 .tag{display:inline-block;border-radius:5px;padding:1px 7px;font-size:12px;background:var(--panel2);color:var(--dim);white-space:nowrap}
-.tag.w{background:var(--warnbg);color:var(--warn)}
+.tag.w{background:var(--warnbg);color:var(--warn)}button.inh{border:0;font:inherit;font-size:13px;padding:3px 9px;cursor:pointer}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
 .card h3{margin:0 0 8px;font-size:14px}
 .card ul{margin:6px 0 0;padding-left:20px}.card li{margin:3px 0}
@@ -131,11 +131,11 @@ h2{font-size:24px;margin:0;line-height:1.2}
 .touch .rec .c-ing{flex:1 1 28%;min-width:0;align-self:stretch;display:flex}
 .touch .rec .lnk{width:100%;background:var(--panel2);border-radius:9px;padding:7px 10px;overflow-wrap:anywhere}
 .touch .rec .lnk small{display:block;margin:1px 0 0;font-size:13px;overflow-wrap:normal}
-.touch .rec .c-res,.touch .rec .c-note,.touch .rec .c-pct{flex:1 1 100%}
+.touch .rec .c-res,.touch .rec .c-inh,.touch .rec .c-note,.touch .rec .c-pct{flex:1 1 100%}
 .touch .rec .c-res{display:flex;gap:10px;align-items:center}.touch .rec .c-res::before{content:"→";color:var(--dim);font-size:20px}
 .touch .rec .c-res>*{flex:1}.touch .rec .c-res .chips .lnk{width:auto}
 .touch .rec .c-res>.lnk{background:none;border:1px solid var(--line)}
-.touch .rec .c-pct::before{content:"Chance: ";color:var(--dim)}
+.touch .rec .c-pct::before{content:"Chance: ";color:var(--dim)}.touch .rec .c-inh:not(:empty)::before{content:"Inherits: ";color:var(--dim)}
 .touch .sk td{flex:1 1 100%;font-size:15px}
 .touch .sk .s-nm{flex:1 1 auto;order:-2;font-size:17px}.touch .sk .s-el{flex:0 0 auto;order:-1;color:var(--dim)}
 .touch .sk .s-co,.touch .sk .s-po,.touch .sk .s-ta{flex:0 0 auto;text-align:left;color:var(--dim)}

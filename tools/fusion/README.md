@@ -30,5 +30,10 @@ The game stores one flag per story condition. The event behind each one comes fr
 [Japanese page about the PS1 game](http://daisanhinanjo.nobody.jp/). The one for Cerberus is not there: it was deduced from
 the event code and a player's log, and has not been confirmed in the game.
 
-Resistances, attack values and skill descriptions come from megaten-fusion-tool (public domain). That page also lists
+A demon's own skills are the ones in the game's table. A fused demon also inherits skills until it knows six, so the one
+in your party can know more: its page lists what it can inherit, and each recipe shows what it passes on.
+
+Resistances, attack values and skill descriptions come from megaten-fusion-tool (public domain). `extract.py` stops if
+the resistances, CP or MP costs differ from the game's. The items demons drop come from the game: megaten-fusion-tool
+differs for Tiamat, Parvati and Bodyconian. Its Howl moves the moon 8 phases, but the game's code moves it 4. That page also lists
 Ashtar + Ishtar = Astaroth as a special fusion. The PS1 game's table does not have it, so it is not here.

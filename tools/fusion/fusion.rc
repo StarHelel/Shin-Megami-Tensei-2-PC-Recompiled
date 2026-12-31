@@ -3,8 +3,8 @@
 1 24 "../launcher/taizo.manifest"
 1 10 "../../build/fusion/app.html"
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -12,7 +12,7 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "SMT2 Fusion Calculator"
       VALUE "ProductName", "SMT2 Fusion Calculator"
-      VALUE "FileVersion", "1.0.0"
+      VALUE "FileVersion", "1.1.0"
       VALUE "LegalCopyright", "Free fan project"
     END
   END

@@ -7,7 +7,7 @@
 set -e
 cd "$(dirname "$0")/../../.."
 : "${ANDROID_HOME:?set ANDROID_HOME to the Android SDK folder}"
-VERSION=1.0 CODE=1
+VERSION=1.1 CODE=2
 A=tools/fusion/android; B=build/fusion/android; S=third_party/megaten-fusion-tool; K=cache/android
 SDK=$(cygpath -m "$ANDROID_HOME" 2>/dev/null || echo "$ANDROID_HOME")
 BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1); JAR=$(ls -d "$SDK"/platforms/android-* | sort -V | tail -1)/android.jar
