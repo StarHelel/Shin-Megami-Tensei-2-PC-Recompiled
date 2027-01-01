@@ -124,6 +124,29 @@ FACADE_EDITS = [
      "int gr_render_wide_display(uint32_t *out, int pitch, int base_x,\n"),
 ]
 GL_EDITS = [
+    # T102: only the texels a command reads count, not their whole page. Areas with a heat haze copy the picture onto itself
+    # line by line, 240 times a frame, from lines not written yet: each one split the batch and converted VRAM again.
+    ("static void flush_pack_if_sampling(int tpage_x, int tpage_y, int depth,\n"
+     "                                   int clut_x, int clut_y) {\n",
+     "static void flush_pack_if_sampling(int tpage_x, int tpage_y, int depth,\n"
+     "                                   int clut_x, int clut_y, const int *lim) {   /* [TAIZO] T102: lim */\n"),
+    ("    if (tpage_x >= 0 && rect_intersects(&s_pack_dirty, tpage_x, tpage_y,\n"
+     "                        tpage_x + page_w - 1, tpage_y + 255)) {\n",
+     "    int rx0 = tpage_x, ry0 = tpage_y, rx1 = tpage_x + page_w - 1, ry1 = tpage_y + 255;\n"
+     "    if (!s_tw_mask_x && !s_tw_mask_y && lim[0] >= 0 && lim[1] >= 0 && lim[2] <= 255 && lim[3] <= 255) {\n"
+     "        const int shift = 2 - depth;\n"
+     "        rx0 = tpage_x + (lim[0] >> shift); rx1 = tpage_x + (lim[2] >> shift);\n"
+     "        ry0 = tpage_y + lim[1]; ry1 = tpage_y + lim[3];\n"
+     "    }\n"
+     "    if (tpage_x >= 0 && rect_intersects(&s_pack_dirty, rx0, ry0, rx1, ry1)) {\n"),
+    ("        flush_pack_if_sampling(base_x, base_y, depth, clut_x, clut_y);\n",
+     "        flush_pack_if_sampling(base_x, base_y, depth, clut_x, clut_y, lim);\n"),
+    ("        flush_pack_if_sampling(-1, 0, depth, clut_x, clut_y);\n",
+     "        flush_pack_if_sampling(-1, 0, depth, clut_x, clut_y, lim);\n"),
+    ("    if (s_pc_valid) { x1 += 1; y1 += 1; }\n    s_bdg_prims++;",
+     "    if (s_pc_valid) { x1 += 1; y1 += 1; }\n"
+     "    else if (textured && s_prim_rect) { x1 -= 1; y1 -= 1; }   /* [TAIZO] T102: a rectangle ends before x + w, y + h */\n"
+     "    s_bdg_prims++;"),
     ("RTH_DITHER, RTH_WIDE_FEEDBACK,\n", "RTH_DITHER, RTH_WIDE_FEEDBACK, RTH_WIDE_SNAPSHOT,\n"),
     ("static void glb_wide_feedback_rect(int src_base,",
      "/* [TAIZO] T083: gr_wide_snapshot. Rows of a wide surface kept in a texture of their own, at the scale they had. */\n"
@@ -220,7 +243,9 @@ GL_EDITS = [
      "    p_glBindFramebuffer(PSXGL_READ_FRAMEBUFFER, 0);\n"
      "    p_glBindFramebuffer(PSXGL_DRAW_FRAMEBUFFER, 0);\n"
      "    if (!keep) wst_add(i, 0, y, g_wide_w, y + h);\n"
-     "    return 0;   /* the 4:3 picture is left to the caller */\n"
+     "    /* the 4:3 picture, in VRAM: always from rows below, not written yet */\n"
+     "    if (!keep) glb_copy_rect(base_x, from_y, base_x, y, g_wide_w - 2 * g_wide_off, h);\n"
+     "    return 1;\n"
      "}\n\n"
      "static void glb_wide_feedback_rect(int src_base,"),
     ("static void wide_snapshot_free(void);   /* [TAIZO] T083 */\n",
@@ -231,7 +256,7 @@ GL_EDITS = [
      "    wide_rows_free();   /* [TAIZO] T102 */\n"),
     ("static void rtb_wide_feedback_rect(int src_base,",
      "static int rtb_wide_rows(int keep, int base_x, int y, int h, int from_y) {   /* [TAIZO] T102 */\n"
-     "    if (rth_record_mode()) { RTH_REC(RTH_WIDE_ROWS, 0, keep, base_x, y, h, from_y); return 0; }\n"
+     "    if (rth_record_mode()) { RTH_REC(RTH_WIDE_ROWS, 0, keep, base_x, y, h, from_y); return 1; }\n"
      "    return glb_wide_rows(keep, base_x, y, h, from_y);\n"
      "}\n"
      "static void rtb_wide_feedback_rect(int src_base,"),
