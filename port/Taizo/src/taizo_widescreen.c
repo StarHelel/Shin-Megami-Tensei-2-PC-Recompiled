@@ -71,9 +71,10 @@ extern uint32_t psx_read_word(uint32_t addr);
 extern uint8_t psx_read_byte(uint32_t addr);
 extern uint16_t psx_read_half(uint32_t addr);
 extern void psx_write_word(uint32_t addr, uint32_t value);
+extern int gr_wide_rows(int keep, int base_x, int y, int h, int from_y);
 extern void mod_register_frame_hook(void (*hook)(void));
 
-enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, ZOOM_VIEW, PANEL, GRID, CITY_LEFT, CITY_RIGHT, STAY };
+enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, ZOOM_VIEW, PANEL, GRID, CITY_LEFT, CITY_RIGHT, STAY, BLUR };
 enum { BY_HUD = 1, BY_PARTY, BY_DIALOG, BY_KEYPAD, BY_EFFECT };
 
 static uint8_t g_rule[0x200000 >> 2];
@@ -140,6 +141,58 @@ static int city_side(uint32_t *w, int pass, int side) {
     return pass < drawn;
 }
 
+/* Some areas ripple (heat): once the view is drawn, the game sends a list of its own that copies it onto itself line by
+ * line, each from one to five lines below. It knows only the 320 columns of 4:3, so the sides went black (T102): the
+ * rows are moved whole, by gr_wide_rows, and sharp. */
+#define WAVE_LISTS 0x801243B8u   /* the two lists, one for each of the game's two frames */
+#define WAVE_LINES 0x80124194u
+enum { WAVE_MAX = 120, WAVE_KEPT = 128 };
+static struct {
+    uint32_t first, last;   /* commands */
+    int on, moved, top, lines, from[WAVE_MAX];
+} g_wave;
+
+static void wave_read(uint32_t list) {
+    const int lines = (int)psx_read_word(WAVE_LINES);
+    uint32_t a = list;
+    g_wave.on = 0;
+    if (list != (psx_read_word(WAVE_LISTS) & 0x1FFFFCu) && list != (psx_read_word(WAVE_LISTS + 4) & 0x1FFFFCu)) return;
+    if (lines <= 0 || lines > WAVE_MAX) return;
+    for (int i = 0; i < lines * 3; i++) {   /* of each line: a black one, then two pictures (256 + 64 columns) */
+        const uint32_t p = 0x80000000u | a, head = psx_read_word(p), one = i % 3 ? p + 16 : p + 4;
+        if (head >> 24 != (i % 3 ? 7u : 3u) || psx_read_word(one) >> 24 != (i % 3 ? 0x64u : 0x60u)) return;
+        if (psx_read_word(one + 4) >> 16 != (uint32_t)(i / 3)) return;
+        if (i % 3 == 1)
+            g_wave.from[i / 3] = (int)((psx_read_word(p + 4) >> 4 & 1) * 256 + (psx_read_word(one + 8) >> 8 & 0xFF));
+        if (i == 0) g_wave.first = one & 0x1FFFFCu;
+        g_wave.last = one & 0x1FFFFCu;
+        if ((head & 0x800000u) && i != lines * 3 - 1) return;
+        a = head & 0x1FFFFCu;
+    }
+    g_wave.top = g_wave.from[lines / 2] >= 240 ? 240 : 0;
+    for (int i = 0; i < lines; i++)
+        if (g_wave.from[i] < g_wave.top || g_wave.from[i] >= g_wave.top + WAVE_KEPT) return;
+    g_wave.lines = lines;
+    g_wave.moved = 0;
+    g_wave.on = 1;
+}
+
+/* One command of that list. When the rows of the 4:3 picture are moved as well the game's own commands draw nothing;
+ * else they go first, as they are. */
+static int wave_prim(uint32_t command, uint32_t *w, int pass) {
+    if (command == g_wave.first) g_wave.moved = gr_wide_rows(1, 0, g_wave.top, WAVE_KEPT, 0);
+    if (command == g_wave.last) {
+        if (!g_wave.moved && pass == 0) return 1;
+        for (int i = 0, n; i < g_wave.lines; i += n) {
+            for (n = 1; i + n < g_wave.lines && g_wave.from[i + n] == g_wave.from[i] + n;) n++;
+            gr_wide_rows(0, 0, g_wave.top + i, n, g_wave.from[i]);
+        }
+        g_wave.on = 0;
+        w[3] = 0;
+    } else if (g_wave.moved) w[w[0] >> 24 == 0x60 ? 2 : 3] = 0;
+    return 0;
+}
+
 static int on_prim(uint32_t source, uint32_t *w, int count, int pass) {
     static const int tile_x[] = {64 - SIDE, 128 - SIDE, 192 - SIDE, 256 - SIDE, 192 + SIDE};
     static const int strip_x[] = {80 - SIDE, 144 - SIDE, 208 - SIDE, 272 - SIDE, 208 + SIDE};
@@ -147,6 +200,8 @@ static int on_prim(uint32_t source, uint32_t *w, int count, int pass) {
     int k, rule;
     (void)count;
     if (source == 0xFFFFFFFFu) return 0;
+    if (g_wave.on && (g_wave.moved || (source & 0x1FFFFCu) == g_wave.first || (source & 0x1FFFFCu) == g_wave.last))
+        return wave_prim(source & 0x1FFFFCu, w, pass);
     rule = g_rule[(source & 0x1FFFFFu) >> 2];
     if (rule == KEEP && op >= 0x60 && op < 0x64 && (w[2] & 0xFFFFu) == VIEW_W) {
         /* a plain rectangle as wide as the view (the one that clears it is sent apart from the lists) */
@@ -187,6 +242,21 @@ static int on_prim(uint32_t source, uint32_t *w, int count, int pass) {
         psx_wide_rect_h = (int)(w[3] >> 16);
         w[1] = xy(widen(sx(w[1])), sy(w[1]));
         return 0;
+    case BLUR: {   /* the same picture goes on at the side, as in a mirror (words: color, then position and texture) */
+        const int edge = sx(w[1]) < 160 ? 16 : 304, out = edge == 16 ? -SIDE : SIDE;
+        int u[4], at_edge = 0;
+        if (pass == 0) return 1;
+        for (int v = 0; v < 4; v++) {
+            u[v] = (int)(w[2 + 2 * v] & 0xFF);
+            if (sx(w[1 + 2 * v]) == edge) at_edge |= 1 << v;
+        }
+        for (int v = 0; v < 4; v++) {
+            if (at_edge >> v & 1) continue;
+            w[1 + 2 * v] = xy(edge + out, sy(w[1 + 2 * v]));
+            w[2 + 2 * v] = (w[2 + 2 * v] & ~0xFFu) | (uint32_t)(u[v ^ 1] + (u[v] - u[v ^ 1]) * SIDE / (VIEW_W / 2));
+        }
+        return 0;
+    }
     case GRID:   /* paper with a line every 16 pixels */
         k = pass == 0 ? 0 : pass == 1 ? -VIEW_W : VIEW_W;
         for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) w[i] = xy(sx(w[i]) + k, sy(w[i]));
@@ -293,6 +363,10 @@ static int interface_rule(int layer, uint32_t node, const Shape *s) {
     const int by = made_by(node), rect = s->op >= 0x60;
     const int mid = (s->x0 + s->x1) / 2;
     /* past the screen: video memory that the effect clears or paints for later, not a part of the picture */
+    /* the last pictures of the view laid over it, in two halves (video memory at 384,0) */
+    if (s->op >= 0x2C && s->op < 0x30 && s->y0 == 16 && s->y1 == 136 && s->x1 - s->x0 == VIEW_W / 2 &&
+        (s->x0 == 16 || s->x1 == 304) && (psx_read_word(0x80000000u | (node + 20)) >> 16 & 0x1F) == 6)
+        return BLUR;
     if (by == BY_EFFECT) return s->y0 >= 240 || s->x0 >= 320 + SIDE ? KEEP : ZOOM_VIEW;
     if (g_city) {
         const int rule = city_rule(layer, node, s);
@@ -434,6 +508,7 @@ void taizo_widescreen_list(uint32_t ot, int frame_list) {
     g_marks = 0;
     uint32_t a = ot & 0x1FFFFCu;
     int layer = 0, frame_pieces = 0;
+    wave_read(a);
     g_scene = WORLD;
     g_battle = !frame_list && in_battle();
     g_city = frame_list && psx_read_word(GAME_MODE) == 2;

@@ -1477,10 +1477,20 @@ static void pack_flush(void) {
     to(cl, &s_raw, ST_SRV);
 }
 
-static void flush_pack_if_sampling(int tpx, int tpy, int depth, int clx, int cly) {
+// lim: the texels the prim can read (u0, v0, u1, v1). T102: only those count, not their whole page. Areas with a heat
+// haze copy the picture onto itself line by line, 240 times a frame, always from lines not written yet: counting the
+// page, every one of them split the batch and packed again.
+static void flush_pack_if_sampling(int tpx, int tpy, int depth, int clx, int cly, const int *lim) {
     if (!s_pack_dirty.set) return;
-    int page_w = depth == 0 ? 64 : depth == 1 ? 128 : 256;
-    if (rect_intersects(&s_pack_dirty, tpx, tpy, tpx + page_w - 1, tpy + 255)) {
+    const int page_w = depth == 0 ? 64 : depth == 1 ? 128 : 256, shift = 2 - depth;
+    int x0 = tpx, y0 = tpy, x1 = tpx + page_w - 1, y1 = tpy + 255;
+    if (!s_tw_mask_x && !s_tw_mask_y && lim[0] >= 0 && lim[1] >= 0 && lim[2] <= 255 && lim[3] <= 255) {
+        x0 = tpx + (lim[0] >> shift);
+        x1 = tpx + (lim[2] >> shift);
+        y0 = tpy + lim[1];
+        y1 = tpy + lim[3];
+    }
+    if (rect_intersects(&s_pack_dirty, x0, y0, x1, y1)) {
         flush_tex_batch();
         pack_flush();
         return;
@@ -1626,12 +1636,15 @@ static void ensure_cpu(void) {
 static int wide_dx(void) { return s_wide_offset + view_shift - s_wide_cur_base; }
 
 static Tex s_snap;   // T083: rows of a wide surface kept by b_wide_snapshot
+static Tex s_rows;   // T102: the same for b_wide_rows, from row s_rows_y on
+static int s_rows_y;
 
 static void wide_free_all(void) {
     int any = 0;
     for (int i = 0; i < WIDE_MAX_SURF; i++) any |= s_wide[i].res != nullptr;
     if (any && s_dev) gpu_sync();
     free_tex(&s_snap);
+    free_tex(&s_rows);
     for (int i = 0; i < WIDE_MAX_SURF; i++) {
         free_tex(&s_wide[i]);
         free_tex(&s_wide_ds[i]);
@@ -2148,7 +2161,7 @@ static void gpu_textured_triangle(const int *xs, const int *ys, const int *us, c
 
     flush_geometry();
     flush_cpu_upload();
-    flush_pack_if_sampling(base_x, base_y, depth, clut_x, clut_y);
+    flush_pack_if_sampling(base_x, base_y, depth, clut_x, clut_y, lim);
 
     int twx = s_tw_mask_x, twy = s_tw_mask_y, tox = s_tw_off_x, toy = s_tw_off_y;
     // HD replacement (T076): asked before this prim reaches native VRAM (SW raster runs after this function).
@@ -2203,6 +2216,7 @@ static void gpu_textured_triangle(const int *xs, const int *ys, const int *us, c
     s_tcount += 3;
     gpu_hd_textures_release_image(&hd);
     if (s_pc_valid) { bx1 += 1; by1 += 1; }
+    else if (s_prim_rect) { bx1 -= 1; by1 -= 1; }   // a rectangle ends before x + w, y + h
     if (bx0 < s_da_x1) bx0 = s_da_x1;
     if (by0 < s_da_y1) by0 = s_da_y1;
     if (bx1 > s_da_x2) bx1 = s_da_x2;
@@ -2436,6 +2450,56 @@ static void b_wide_snapshot(int keep, int base_x, int y, int h) {
     D3D12_BOX box = {0, top, 0, (UINT)W, top + (UINT)H, 1};
     cl->CopyTextureRegion(&dst, 0, keep ? 0 : (UINT)(y * S), 0, &src, &box);
     to(cl, &s_wide[i], D3D12_RESOURCE_STATE_RENDER_TARGET);
+}
+static void copy_rows(Tex *into, int ix, int iy, Tex *from, int fx, int fy, int w, int h) {   // pixels
+    ID3D12GraphicsCommandList *cl = cmd();
+    to(cl, from, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    to(cl, into, D3D12_RESOURCE_STATE_COPY_DEST);
+    D3D12_TEXTURE_COPY_LOCATION dst = {}, src = {};
+    dst.Type = src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    dst.pResource = into->res;
+    src.pResource = from->res;
+    D3D12_BOX box = {(UINT)fx, (UINT)fy, 0, (UINT)(fx + w), (UINT)(fy + h), 1};
+    cl->CopyTextureRegion(&dst, (UINT)ix, (UINT)iy, 0, &src, &box);
+}
+// T102: gr_wide_rows. The 4:3 picture goes along (through the scratch image), and so does the CPU's VRAM when it is the
+// one that counts (T076: the button icons are a texture pack); not with 24-bit pictures, left to the game's commands.
+static int b_wide_rows(int keep, int base_x, int y, int h, int from_y) {
+    if (!s_ready || s_wide_w <= 0 || y < 0 || h <= 0 || y + h > VRAM_H) return 0;
+    flush_cpu_upload();
+    flush_tex_batch();
+    flush_geometry();
+    const int i = wide_surf_for(base_x), S = s_scale, W = s_wide_w * S;
+    const int own = !s_depth24_skip_up && !psx_netplay_active();
+    const int shown = s_wide_w - 2 * s_wide_offset;
+    if (i < 0) return 0;
+    if (keep) {
+        if (!s_rows.res || s_rows.w != W || s_rows.h != h * S) {
+            if (s_rows.res) gpu_sync();
+            free_tex(&s_rows);
+            if (!make_tex(&s_rows, DXGI_FORMAT_R8G8B8A8_UNORM, W, h * S, D3D12_RESOURCE_FLAG_NONE,
+                          D3D12_RESOURCE_STATE_COPY_DEST, nullptr))
+                return 0;
+        }
+        s_rows_y = y;
+        copy_rows(&s_rows, 0, 0, &s_wide[i], 0, y * S, W, h * S);
+        if (own) copy_rows(&s_scratch, base_x * S, y * S, &s_vram_tex, base_x * S, y * S, shown * S, h * S);
+        return own;
+    }
+    if (!s_rows.res || s_rows.w != W || from_y < s_rows_y || (from_y - s_rows_y + h) * S > s_rows.h) return 0;
+    copy_rows(&s_wide[i], 0, y * S, &s_rows, 0, (from_y - s_rows_y) * S, W, h * S);
+    if (own) {   // from a row below to one above, top to bottom: no row is read after it was written
+        if (s_hd_native) {
+            const int faithful = sw_faithful_authority();
+            sw_set_faithful_authority(1);
+            sw_copy_rect(base_x, from_y, base_x, y, shown, h);
+            sw_set_faithful_authority(faithful);
+        }
+        copy_rows(&s_vram_tex, base_x * S, y * S, &s_scratch, base_x * S, from_y * S, shown * S, h * S);
+        rect_add(&s_pack_dirty, base_x, y, base_x + shown - 1, y + h - 1);
+        s_gpu_dirty = 1;
+    }
+    return own;
 }
 // CPU readback of the wide surface band (screenshots / debug dump; the per-frame path is present_wide).
 static int b_render_wide_display(uint32_t *out, int pitch, int base_x, int disp_y, int disp_h) {
@@ -3139,6 +3203,7 @@ static struct Register {
         b.wide_clear = b_wide_clear;
         b.wide_clear_margins = b_wide_clear_margins;
         b.wide_snapshot = b_wide_snapshot;
+        b.wide_rows = b_wide_rows;
         b.render_wide_display = b_render_wide_display;
         b.display_mode_changed = depth24_upload_policy;
         gr_d3d12_api = &k_api;

@@ -5,7 +5,8 @@ move the command's vertices, give a textured rectangle another size (psx_wide_re
 run again, so that a border tile can repeat. Only the runtime's copy of the packet changes, never the game's memory.
 Also: with the hook set, a draw area that starts inside the frame (the game's 3D view) is still mirrored to the wide
 surface. A picture of the view that the game keeps elsewhere in VRAM and draws back every frame (battles) is also kept
-as wide as shown (gr_wide_snapshot, OpenGL here and Direct3D 12 in port/Taizo/src/d3d12). And psx_state_layout_hook (NULL = no change) lets the title accept savestates of an earlier build: the runtime
+as wide as shown (gr_wide_snapshot, OpenGL here and Direct3D 12 in port/Taizo/src/d3d12), and
+gr_wide_rows moves rows of it, for the areas where the game copies the view onto itself line by line (T102). And psx_state_layout_hook (NULL = no change) lets the title accept savestates of an earlier build: the runtime
 hashes gpu.c into every savestate, and this patch changes gpu.c without changing the console's state. Idempotent; stops if an anchor moved (Constitution art. VI).
 
     python patch_widescreen.py <psxrecomp dir>
@@ -100,11 +101,25 @@ HEADER_EDITS = [
      "/* [TAIZO] T083: keep = 1 stores rows [y, y+h) of the wide surface of base_x, 0 draws them back (one picture). */\n"
      "void gr_wide_snapshot(int keep, int base_x, int y, int h);\n"
      "int  gr_wide_dump_full("),
+    ("    /* Appended: gr_display_mode_changed. NULL = nothing to hand over. */\n",
+     "    /* [TAIZO] T102: gr_wide_rows. NULL = rows are not moved. */\n"
+     "    int (*wide_rows)(int keep, int base_x, int y, int h, int from_y);\n"
+     "    /* Appended: gr_display_mode_changed. NULL = nothing to hand over. */\n"),
+    ("int  gr_wide_dump_full(",
+     "/* [TAIZO] T102: keep = 1 stores rows [y, y+h) of the wide surface of base_x, 0 draws the ones stored from from_y on\n"
+     " * at [y, y+h). Returns 1 if it does the same to the 4:3 picture in VRAM, else that is left to the caller. */\n"
+     "int  gr_wide_rows(int keep, int base_x, int y, int h, int from_y);\n"
+     "int  gr_wide_dump_full("),
 ]
 FACADE_EDITS = [
     ("int gr_render_wide_display(uint32_t *out, int pitch, int base_x,\n",
      "void gr_wide_snapshot(int keep, int base_x, int y, int h) {   /* [TAIZO] T083 */\n"
      "    if (g_b->wide_snapshot) g_b->wide_snapshot(keep, base_x, y, h);\n"
+     "}\n"
+     "int gr_render_wide_display(uint32_t *out, int pitch, int base_x,\n"),
+    ("int gr_render_wide_display(uint32_t *out, int pitch, int base_x,\n",
+     "int gr_wide_rows(int keep, int base_x, int y, int h, int from_y) {   /* [TAIZO] T102 */\n"
+     "    return g_b->wide_rows ? g_b->wide_rows(keep, base_x, y, h, from_y) : 0;\n"
      "}\n"
      "int gr_render_wide_display(uint32_t *out, int pitch, int base_x,\n"),
 ]
@@ -168,6 +183,64 @@ GL_EDITS = [
      "    .wide_feedback_rect = rtb_wide_feedback_rect,\n    .wide_snapshot = rtb_wide_snapshot,\n"),
     ("    case RTH_WIDE_FEEDBACK:\n",
      "    case RTH_WIDE_SNAPSHOT: glb_wide_snapshot(v[0], v[1], v[2], v[3]); break;   /* [TAIZO] T083 */\n"
+     "    case RTH_WIDE_FEEDBACK:\n"),
+    ("RTH_WIDE_SNAPSHOT,\n", "RTH_WIDE_SNAPSHOT, RTH_WIDE_ROWS,\n"),
+    ("static void glb_wide_feedback_rect(int src_base,",
+     "/* [TAIZO] T102: gr_wide_rows. */\n"
+     "static GLuint s_rows_tex = 0, s_rows_fbo = 0;\n"
+     "static int s_rows_w = 0, s_rows_h = 0, s_rows_y = 0;\n"
+     "static void wide_rows_free(void) {\n"
+     "    if (s_rows_fbo) p_glDeleteFramebuffers(1, &s_rows_fbo);\n"
+     "    if (s_rows_tex) glDeleteTextures(1, &s_rows_tex);\n"
+     "    s_rows_tex = s_rows_fbo = 0;\n"
+     "    s_rows_w = s_rows_h = 0;\n"
+     "}\n"
+     "static int glb_wide_rows(int keep, int base_x, int y, int h, int from_y) {\n"
+     "    if (!s_raster_ok || g_wide_w <= 0 || y < 0 || h <= 0 || y + h > VRAM_H) return 0;\n"
+     "    flush_flat_batch();\n"
+     "    flush_tex_batch();\n"
+     "    hiw_flush_queue();\n"
+     "    const int i = wide_index_existing(base_x), S = s_out_scale, W = g_wide_w * S;\n"
+     "    if (i < 0) return 0;\n"
+     "    if (keep) {\n"
+     "        wide_blit_center(s_wide_fbo[i], base_x, y, h);\n"
+     "        if (s_rows_w != W || s_rows_h != h * S) {\n"
+     "            wide_rows_free();\n"
+     "            s_rows_tex = make_tex(GL_RGBA8, W, h * S, GL_RGBA, GL_UNSIGNED_BYTE);\n"
+     "            if (!make_fbo(&s_rows_fbo, s_rows_tex, 0)) { wide_rows_free(); return 0; }\n"
+     "            s_rows_w = W; s_rows_h = h * S;\n"
+     "        }\n"
+     "        s_rows_y = y;\n"
+     "    } else if (!s_rows_fbo || s_rows_w != W || from_y < s_rows_y || (from_y - s_rows_y + h) * S > s_rows_h) return 0;\n"
+     "    const int from = keep ? y * S : (from_y - s_rows_y) * S, into = keep ? 0 : y * S;\n"
+     "    glDisable(GL_SCISSOR_TEST);\n"
+     "    p_glBindFramebuffer(PSXGL_READ_FRAMEBUFFER, keep ? s_wide_fbo[i] : s_rows_fbo);\n"
+     "    p_glBindFramebuffer(PSXGL_DRAW_FRAMEBUFFER, keep ? s_rows_fbo : s_wide_fbo[i]);\n"
+     "    p_glBlitFramebuffer(0, from, W, from + h * S, 0, into, W, into + h * S, GL_COLOR_BUFFER_BIT, GL_NEAREST);\n"
+     "    p_glBindFramebuffer(PSXGL_READ_FRAMEBUFFER, 0);\n"
+     "    p_glBindFramebuffer(PSXGL_DRAW_FRAMEBUFFER, 0);\n"
+     "    if (!keep) wst_add(i, 0, y, g_wide_w, y + h);\n"
+     "    return 0;   /* the 4:3 picture is left to the caller */\n"
+     "}\n\n"
+     "static void glb_wide_feedback_rect(int src_base,"),
+    ("static void wide_snapshot_free(void);   /* [TAIZO] T083 */\n",
+     "static void wide_snapshot_free(void);   /* [TAIZO] T083 */\n"
+     "static void wide_rows_free(void);   /* [TAIZO] T102 */\n"),
+    ("    wide_snapshot_free();   /* [TAIZO] T083 */\n",
+     "    wide_snapshot_free();   /* [TAIZO] T083 */\n"
+     "    wide_rows_free();   /* [TAIZO] T102 */\n"),
+    ("static void rtb_wide_feedback_rect(int src_base,",
+     "static int rtb_wide_rows(int keep, int base_x, int y, int h, int from_y) {   /* [TAIZO] T102 */\n"
+     "    if (rth_record_mode()) { RTH_REC(RTH_WIDE_ROWS, 0, keep, base_x, y, h, from_y); return 0; }\n"
+     "    return glb_wide_rows(keep, base_x, y, h, from_y);\n"
+     "}\n"
+     "static void rtb_wide_feedback_rect(int src_base,"),
+    ("    .wide_snapshot = glb_wide_snapshot,\n",
+     "    .wide_snapshot = glb_wide_snapshot,\n    .wide_rows = glb_wide_rows,\n"),
+    ("    .wide_snapshot = rtb_wide_snapshot,\n",
+     "    .wide_snapshot = rtb_wide_snapshot,\n    .wide_rows = rtb_wide_rows,\n"),
+    ("    case RTH_WIDE_FEEDBACK:\n",
+     "    case RTH_WIDE_ROWS: glb_wide_rows(v[0], v[1], v[2], v[3], v[4]); break;   /* [TAIZO] T102 */\n"
      "    case RTH_WIDE_FEEDBACK:\n"),
 ]
 STATE_EDITS = [
