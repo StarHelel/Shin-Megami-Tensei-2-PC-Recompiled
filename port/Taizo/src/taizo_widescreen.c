@@ -12,6 +12,9 @@
  * The drawing list of the interface is read right before it is sent (0x800CD08C, from taizo_name_color.c) and each
  * command gets its rule, by its layer, shape and the routine that made it (packets are taken in order from
  * 0x801277F0, so what a routine drew is an address range).
+ *
+ * The city maps are the one thing the game draws only as wide as its own view: what lies at both sides comes from the
+ * map in memory, tiles by repeating commands (city_side), objects by adding commands to the list (city_objects).
  */
 #include <stdint.h>
 #include <stdlib.h>
@@ -28,6 +31,7 @@
 #define PLACE_DRAW  0x80025CA0u /* the painted place, called every frame: a picture of any size, and some places' lights */
 #define PACKET_3D   0x801DE130u /* the 3D library's packets, taken by adding to this pointer; the place is made there */
 #define EFFECT_DRAW 0x800A628Cu /* the running effect over the view (fog, machines, teleports...), every frame */
+#define EVENT_DRAW  0x8006BD1Cu /* the same effects and some more, called directly by a story event (T101) */
 #define KEYPAD_DRAW 0x8003CAC4u /* the keypad for door codes and for buying coins */
 #define MAP_COMPASS 8189        /* first of the front layers of the map: arrows and compass */
 #define PANELS_LO   0x0EB380u   /* their name pictures (fixed packets) */
@@ -38,7 +42,19 @@
 #define MOON_LO     0x0F0B00u   /* the moon's picture (fixed packets) */
 #define MOON_HI     0x0F0D00u
 
-#define GAME_MODE    0x801FD8FCu /* word: 5 and 9 = battle */
+/* The city map seen from above (T101): 64 tiles of 16 pixels a row, one byte each, over it a second set of tiles. */
+#define CITY_TILES   0x801EA9E0u
+#define CITY_OVER    0x801EC9E0u
+#define CITY_KIND    0x801F09E0u /* low 4 bits: 2 = a tile that a story flag uncovers; the rest, see city_objects */
+#define CITY_LOOK    0x801EA980u /* halves: page and 8 colors (4 bytes apart) of the tiles, +0x1C page of the objects */
+#define CITY_BLINK   0x801EA958u /* word: which of the 8 colors */
+#define CITY_ID      0x801DA3C0u /* word: which map */
+#define CITY_TIME    0x801DA3C4u
+#define CITY_SCROLL  0x801EA9ACu /* words: pixels to the right, pixels down */
+#define CITY_ROWS    128
+#define CITY_COLUMNS 19          /* what the game draws of a row: the old view and the part that scrolls in */
+#define STORY_FLAGS  0x801FC080u
+#define GAME_MODE    0x801FD8FCu /* word: 2 = city map, 5 and 9 = battle */
 #define BATTLE_ICONS 0x801CD38Cu /* word: the enemies' status icons exist */
 
 #define SIDE   53               /* pixels gained on each side */
@@ -52,9 +68,12 @@ extern int psx_wide_rect_w, psx_wide_rect_h;
 extern void gl_renderer_set_wide_fast(int on);
 extern int gl_renderer_get_wide_fast(void);
 extern uint32_t psx_read_word(uint32_t addr);
+extern uint8_t psx_read_byte(uint32_t addr);
+extern uint16_t psx_read_half(uint32_t addr);
+extern void psx_write_word(uint32_t addr, uint32_t value);
 extern void mod_register_frame_hook(void (*hook)(void));
 
-enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, ZOOM_VIEW, PANEL, GRID, STAY };
+enum { KEEP, LEFT, RIGHT, COL_LEFT, COL_RIGHT, WIDEN, EDGES, SCENE_EDGES, MAP_LINE, FADE, GROW, TILE_MID, STRIP_MID, ZOOM, ZOOM_VIEW, PANEL, GRID, CITY_LEFT, CITY_RIGHT, STAY };
 enum { BY_HUD = 1, BY_PARTY, BY_DIALOG, BY_KEYPAD, BY_EFFECT };
 
 static uint8_t g_rule[0x200000 >> 2];
@@ -62,6 +81,7 @@ static uint32_t g_marked[8192];
 static int g_marks, g_wide;
 static struct { uint32_t lo, hi; int by; } g_range[16];
 static int g_ranges;
+static uint32_t g_frames;          /* interface lists sent so far */
 static struct { uint32_t lo, hi; } g_place[2];   /* the painted place in each of the two frames' packets */
 static int g_place_next;
 
@@ -86,6 +106,38 @@ static int vertex_word(uint32_t op, int v) {
     if (op < 0x40) return v < (op & 8 ? 4 : 3) ? 1 + v * (1 + (op & 4 ? 1 : 0) + (op & 0x10 ? 1 : 0)) : 0;
     if (op < 0x60) return v < 2 ? 1 + v * (op & 0x10 ? 2 : 1) : 0;
     return v < 1 ? 1 : 0;
+}
+
+static int story_flag(uint32_t n) { return psx_read_word(STORY_FLAGS + (n >> 5) * 4) >> (n & 31) & 1; }
+
+/* The city map's tile at a column (any: past the edges it is all tile 0, as the map's own edges are) and row.
+ * over: the one on top of it, or -1. */
+static int city_tile(int column, int row, int over) {
+    const uint32_t at = (uint32_t)(row * 64 + column);
+    if (column < 0 || column >= 64 || row < 0 || row >= CITY_ROWS) return over ? -1 : 0;
+    if (!over) return psx_read_byte(CITY_TILES + at);
+    const int tile = psx_read_byte(CITY_OVER + at);
+    if (tile) return tile;
+    if ((psx_read_byte(CITY_KIND + at) & 15) != 2) return -1;
+    return story_flag(0x64) ? 0xFE : -1;
+}
+
+/* One of the first or last tiles of a row: it, then the map's next ones towards that side. */
+static int city_side(uint32_t *w, int pass, int side) {
+    const int x = sx(w[1]), y = sy(w[1]);
+    const int column = (x - 16 + (int)psx_read_word(CITY_SCROLL)) >> 4;
+    const int row = (y - 16 + (int)psx_read_word(CITY_SCROLL + 4)) >> 4;
+    int drawn = 0;
+    for (int i = 1; i <= (SIDE + 15) / 16; i++)
+        for (int over = 0; over < 2; over++) {
+            const int tile = city_tile(column + side * i, row, over);
+            if (tile < 0) continue;
+            if (++drawn == pass) {
+                w[1] = xy(x + side * 16 * i, y);
+                w[2] = (w[2] & 0xFFFF0000u) | (uint32_t)(tile & 0xF0) << 8 | (uint32_t)(tile & 15) << 4;
+            }
+        }
+    return pass < drawn;
 }
 
 static int on_prim(uint32_t source, uint32_t *w, int count, int pass) {
@@ -118,6 +170,8 @@ static int on_prim(uint32_t source, uint32_t *w, int count, int pass) {
             w[i] = xy(sx(w[i]) + (sx(w[i]) < middle ? -SIDE : SIDE), sy(w[i]));
         return 0;
     }
+    case CITY_LEFT: return city_side(w, pass, -1);
+    case CITY_RIGHT: return city_side(w, pass, 1);
     case FADE:   /* in two halves: the renderer takes a rectangle wider than the screen for one over all of it */
         for (int v = 0, i; (i = vertex_word(op, v)) != 0; v++) {
             const int left = sx(w[i]) < 160;
@@ -181,6 +235,7 @@ static int made_by(uint32_t node) {
 
 typedef struct { int op, x0, y0, x1, y1, w, h; } Shape;
 
+static int g_city;   /* the city map is on */
 static struct { int layer, x0, y0, x1, y1; } g_box;   /* the last box as wide as the view */
 
 /* Small boxes that were moved: what is drawn on one later goes with it. */
@@ -221,10 +276,28 @@ static int box_rule(int layer, const Shape *s) {
     return s->x1 >= 0 && s->x0 < 320 ? LEFT : KEEP;
 }
 
+/* The ends of the city map's rows: known by being the very tile the map has there. */
+static int city_rule(int layer, uint32_t node, const Shape *s) {
+    if (layer == 8 && s->x0 >= 160 && s->y0 >= 200) return RIGHT;   /* the light bar in the corner */
+    if (layer != 1 || s->op != 0x7C) return KEEP;
+    const int x = s->x0 - 16 + (int)psx_read_word(CITY_SCROLL), y = s->y0 - 16 + (int)psx_read_word(CITY_SCROLL + 4);
+    const int end = (x >> 4) - ((int)psx_read_word(CITY_SCROLL) >> 4);
+    if ((end != 0 && end != CITY_COLUMNS - 1) || (x & 15) || (y & 15)) return KEEP;
+    const uint32_t uv = psx_read_word(0x80000000u | (node + 24)) & 0xFFFF;   /* page, 0, 0, color, position, this */
+    const int tile = city_tile(x >> 4, y >> 4, 0);
+    if (uv != (uint32_t)((tile & 0xF0) << 8 | (tile & 15) << 4)) return KEEP;
+    return end ? CITY_RIGHT : CITY_LEFT;
+}
+
 static int interface_rule(int layer, uint32_t node, const Shape *s) {
     const int by = made_by(node), rect = s->op >= 0x60;
     const int mid = (s->x0 + s->x1) / 2;
-    if (by == BY_EFFECT) return ZOOM_VIEW;
+    /* past the screen: video memory that the effect clears or paints for later, not a part of the picture */
+    if (by == BY_EFFECT) return s->y0 >= 240 || s->x0 >= 320 + SIDE ? KEEP : ZOOM_VIEW;
+    if (g_city) {
+        const int rule = city_rule(layer, node, s);
+        if (rule != KEEP) return rule;
+    }
     if (layer == 21 && rect) {   /* the frame: 16-pixel columns, 64-pixel top and bottom tiles */
         /* only those: the last column of a line of text is 16 wide too */
         if (s->w == 16 && (s->x0 == 0 || s->x0 == 304)) return s->x0 == 0 ? LEFT : RIGHT;
@@ -265,6 +338,58 @@ static int interface_rule(int layer, uint32_t node, const Shape *s) {
         if (rule != KEEP) return rule;
     }
     return layer == 21 ? popup_rule(s) : KEEP;   /* the chosen answer, lit up */
+}
+
+/* One more picture in the list, after the node `after`. object: with the objects' page and colors, else the tiles'. */
+static void city_add(uint32_t after, int x, int y, int u, int v, int w, int h, int object) {
+    const uint32_t blink = psx_read_word(CITY_BLINK) & 7u;
+    const uint32_t page = psx_read_half(CITY_LOOK + (object ? 0x1C : 0)) & 0x9FFu;
+    const uint32_t color = psx_read_half(CITY_LOOK + 2 + 4 * (object ? 7 - blink : blink));
+    const uint32_t p = psx_read_word(PACKET_NEXT), link = psx_read_word(after);
+    psx_write_word(p, 5u << 24 | (link & 0xFFFFFFu));
+    psx_write_word(p + 4, 0xE1000600u | page);
+    psx_write_word(p + 8, 0x64808080u);
+    psx_write_word(p + 12, xy(x, y));
+    psx_write_word(p + 16, color << 16 | (uint32_t)(v & 0xFF) << 8 | (uint32_t)(u & 0xFF));
+    psx_write_word(p + 20, (uint32_t)h << 16 | (uint32_t)w);
+    psx_write_word(after, (link & 0xFF000000u) | (p & 0xFFFFFFu));
+    psx_write_word(PACKET_NEXT, p + 24);
+}
+
+/* What stands on the city map (towers, gates, signs...) at both sides of the columns the game looks at. Each map has
+ * its own kinds, as in the game's routine (0x801E91C4..0x801E9D00). */
+static void city_objects(uint32_t after) {
+    const int scroll_x = (int)psx_read_word(CITY_SCROLL), scroll_y = (int)psx_read_word(CITY_SCROLL + 4);
+    const int id = (int)psx_read_word(CITY_ID), time = (int)psx_read_word(CITY_TIME);
+    const int first = scroll_x >> 4, top = scroll_y >> 4;
+    const int tall = id == 9 || id == 10 || id == 12;   /* maps with pictures taller than a tile */
+    const int end = first + CITY_COLUMNS + (tall ? 1 : 0);
+    if (!tall && id != 3 && id != 4 && id != 13 && id != 14) return;
+    /* the last added is drawn first: from the bottom up, so that the lower ones end in front */
+    for (int row = top + 17; row >= top - 2; row--)
+        for (int column = first - 5; column < end + 5; column++) {
+            if (column >= first && column < end) continue;
+            if (column < 0 || column >= 64 || row < 0 || row >= CITY_ROWS) continue;
+            const int kind = psx_read_byte(CITY_KIND + (uint32_t)(row * 64 + column)) & 15, k = kind - 1;
+            const int x = 16 + column * 16 - scroll_x, y = 16 + row * 16 - scroll_y;
+            if (!kind) continue;
+            if (tall && kind == 1) {
+                const int open = !story_flag(0x65) && story_flag(0xCE);
+                city_add(after, x - 18, y - 35, open ? time / 7 % 2 * 40 : 0, 0xBE, 40, 64, 1);
+            } else if (id == 10 && kind == 5) {
+                const int grown = story_flag(0x65);
+                if (!grown) city_add(after, x, y - 32, 0x20, 0xE0, 16, 16, 0);
+                city_add(after, x, y - 16, grown ? 0xD0 : 0x30, grown ? 0xF0 : 0xE0, 16, 16, 0);
+                city_add(after, x, y, grown ? 0xC0 : 0x50, grown ? 0xF0 : 0xE0, 16, 16, 0);
+            } else if (tall) {
+                if (id != 10 && kind >= 5 && !story_flag(0xEC)) city_add(after, x, y, (kind - 5) * 16, 0x90, 16, 16, 0);
+            } else if (id == 4) {
+                if (story_flag(0xEB)) city_add(after, x, y, k % 2 * 16, k / 2 * 16 - 0x42, 16, 16, 1);
+            } else if (k < 8) {
+                if (story_flag(0x68))
+                    city_add(after, x, y, (3 - time / 4 % 4) * 32 + k % 2 * 16, k / 2 * 16 - 0x42, 16, 16, 1);
+            } else if (kind == 10 && story_flag(0x13)) city_add(after, x, y, 0x70, 0x90, 16, 16, 0);
+        }
 }
 
 enum { WORLD, PAINTED, MAP };
@@ -311,12 +436,17 @@ void taizo_widescreen_list(uint32_t ot, int frame_list) {
     int layer = 0, frame_pieces = 0;
     g_scene = WORLD;
     g_battle = !frame_list && in_battle();
+    g_city = frame_list && psx_read_word(GAME_MODE) == 2;
     g_popups = 0;
     g_box.layer = 0x7FFFFFFF;
     for (int k = 0; k < 20000; k++) {
         const uint32_t head = psx_read_word(0x80000000u | a);
         const int len = (int)(head >> 24);
-        if (!len) layer++;
+        if (!len && ++layer == 5 && g_city) {   /* over the game's own objects (layers 2 and 4) */
+            city_objects(0x80000000u | a);
+            a = psx_read_word(0x80000000u | a) & 0x1FFFFCu;
+            continue;
+        }
         for (int i = 1; i <= len;) {
             const uint32_t c = psx_read_word(0x80000000u | (a + 4u * (uint32_t)i)), op = c >> 24;
             const int n = command_words(op);
@@ -347,12 +477,14 @@ void taizo_widescreen_list(uint32_t ot, int frame_list) {
     if (frame_list) {
         g_wide = frame_pieces >= 8;
         g_ranges = 0;
+        g_frames++;
     }
 }
 
 static void keep_range(CPUState *cpu, int by) {
-    const uint32_t lo = psx_read_word(PACKET_NEXT) & 0x1FFFFFu;
+    const uint32_t lo = psx_read_word(PACKET_NEXT) & 0x1FFFFFu, frame = g_frames;
     func_override_call_original(cpu);
+    if (g_frames != frame) return;   /* some events run whole frames inside: lo belongs to one already sent */
     if (g_ranges < (int)(sizeof g_range / sizeof *g_range)) {
         g_range[g_ranges].lo = lo;
         g_range[g_ranges].hi = psx_read_word(PACKET_NEXT) & 0x1FFFFFu;
@@ -365,6 +497,8 @@ static int on_party(CPUState *cpu) { keep_range(cpu, BY_PARTY); return 1; }
 static int on_dialog(CPUState *cpu) { keep_range(cpu, BY_DIALOG); return 1; }
 
 static int on_effect(CPUState *cpu) { keep_range(cpu, BY_EFFECT); return 1; }
+
+static int on_event(CPUState *cpu) { keep_range(cpu, BY_EFFECT); return 1; }
 
 static int on_keypad(CPUState *cpu) { keep_range(cpu, BY_KEYPAD); return 1; }
 
@@ -408,5 +542,6 @@ __attribute__((constructor)) static void taizo_widescreen_register(void) {
     func_override_add("taizo.wide.party", PARTY_DRAW, on_party, 0);
     func_override_add("taizo.wide.place", PLACE_DRAW, on_place, 0);
     func_override_add("taizo.wide.effect", EFFECT_DRAW, on_effect, 0);
+    func_override_add("taizo.wide.event", EVENT_DRAW, on_event, 0);
     func_override_add("taizo.wide.keypad", KEYPAD_DRAW, on_keypad, 0);
 }
