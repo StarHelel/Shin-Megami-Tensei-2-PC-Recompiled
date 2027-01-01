@@ -17,6 +17,29 @@ Demônios na Catedral das Sombras, uma seta no mapa que gira conforme o alinhame
 Projeto de fãs **gratuito**, sem relação com Atlus, SEGA ou Sony. **Não inclui nenhum arquivo do jogo**: você usa o
 seu próprio disco. O jogo é recompilado **no seu PC** durante a instalação.
 
+## Este port ou um emulador de PS1?
+
+Os emuladores atuais são muito bons, e a tradução em inglês também funciona neles. A diferença é que este port foi feito só
+para este jogo, e por isso muda coisas que um emulador não conhece:
+
+| | Este port | Emulador de PS1 |
+|---|---|---|
+| Inimigos na batalha | Todos desenhados, cada um com a sua barra de HP | Uma figura por grupo, sem mostrar o HP |
+| 16:9 | Feito para este jogo: mais cenário, com moldura, painéis e menus reorganizados para a tela larga | Um hack genérico alarga a visão 3D; telas 2D, como a interface deste jogo, ficam esticadas ou em 4:3 |
+| 60 FPS | Frame Generation embutido (DLSS ou FSR), sobre a velocidade original do jogo | Depende do emulador ou de programas à parte |
+| Suavização de bordas | DLAA (placas RTX) ou FSR nativo, embutidos | Em geral, os filtros do próprio emulador (MSAA, SSAA) e shaders |
+| Áreas com ondulação de calor na tela | Rodam a 30 FPS | 20 FPS, como no PS1 |
+| Carregar e salvar | Disco em até 16x, com filmes e vozes na velocidade certa, e memory card sem espera | Muitos aceleram o disco; o memory card em geral mantém a espera |
+| Animação de fusão | Pulada com um botão | Avanço rápido |
+| Ícones de botão | Seguem o seu controle (Xbox, Switch, teclado) | Os do PlayStation, a não ser com um pacote de texturas |
+| Alinhamento | Aparece na cor do nome do herói | Só nas telas do próprio jogo |
+| Trapaças | Feitas e testadas para este jogo, no launcher | Códigos que você procura e digita |
+| Música | Trocas opcionais por tipo de batalha, escolhidas no launcher | A original |
+| Tradução em inglês | Conferida e aplicada na instalação | Você mesmo aplica no disco |
+
+Onde o emulador é a melhor escolha: roda em outros sistemas (Linux, macOS, Android), serve para os seus outros jogos, aceita a
+versão em japonês e a primeira prensagem (Rev 0), e dispensa uma instalação que compila o jogo.
+
 ## Requisitos
 
 - Windows 10 ou 11 de 64 bits, placa de vídeo com **DirectX 12**, uns **5 GB** livres e internet durante a instalação.

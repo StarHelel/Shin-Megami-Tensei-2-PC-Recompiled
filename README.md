@@ -17,6 +17,29 @@ Compendium at the Cathedral of Shadows, an overhead-map marker that turns by ali
 A **free** fan project, not affiliated with Atlus, SEGA or Sony. **No game files are included**: you use your own
 disc. The game is recompiled **on your PC** during installation.
 
+## This port or a PS1 emulator?
+
+Modern emulators are very good, and the English patch works on them too. The difference is that this port was made for this
+one game, so it can change things an emulator knows nothing about:
+
+| | This port | PS1 emulator |
+|---|---|---|
+| Enemies in battle | Every enemy drawn, each with its own HP bar | One picture per group, no HP shown |
+| 16:9 | Made for this game: more scenery, and the frame, panels and menus laid out again for the wider screen | A general hack widens the 3D view; 2D screens like this game's interface are stretched or stay in 4:3 |
+| 60 FPS | Frame Generation built in (DLSS or FSR), over the game's original speed | Depends on the emulator or on outside programs |
+| Anti-aliasing | DLAA (RTX cards) or FSR native AA built in | Usually the emulator's own filters (MSAA, SSAA) and shaders |
+| Areas with a heat ripple over the view | Run at 30 FPS | 20 FPS, as on the PS1 |
+| Loading and saving | Disc up to 16x with movies and voices at their own speed, and a memory card with no wait | Many speed up the disc; the memory card usually keeps its wait |
+| Fusion animation | Skipped with one button | Fast-forward |
+| Button icons | Follow your controller (Xbox, Switch, keyboard) | PlayStation's, unless you install a texture pack |
+| Alignment | Shown by the colour of the hero's name | Only on the game's own screens |
+| Cheats | Made and tested for this game, in the launcher | Codes you find and type in |
+| Music | Optional replacements per battle type, chosen in the launcher | The original |
+| English patch | Checked and applied for you during installation | You patch the disc yourself |
+
+Where an emulator is the better choice: it runs on other systems (Linux, macOS, Android), plays your other games, takes the
+Japanese version and the first pressing (Rev 0), and needs no installation that compiles the game.
+
 ## Requirements
 
 - Windows 10 or 11, 64-bit, a **DirectX 12** graphics card, about **5 GB** free and an internet connection during
