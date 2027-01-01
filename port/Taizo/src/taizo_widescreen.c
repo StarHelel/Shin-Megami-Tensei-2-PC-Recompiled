@@ -64,6 +64,8 @@
 
 extern int (*psx_wide_prim_hook)(uint32_t source, uint32_t *words, int count, int pass);
 extern int (*psx_state_layout_hook)(uint32_t cookie);
+extern void (*psx_state_done_hook)(int loaded);
+extern const uint16_t *gpu_get_vram(void);
 extern int psx_wide_rect_w, psx_wide_rect_h;
 extern void gl_renderer_set_wide_fast(int on);
 extern int gl_renderer_get_wide_fast(void);
@@ -501,6 +503,67 @@ static int scene_rule(int layer, uint32_t node, const Shape *s) {
     return KEEP;
 }
 
+/* A battle in a 3D place has a still picture of it behind: the game takes it from the view when the battle begins, keeps
+ * it beside the frames (288 x 120 at 320, 0) and copies it back every frame. The renderer keeps the same picture as wide
+ * as shown, but a savestate only has the game's, and a battle loaded from one had stripes for a place (T105). There the
+ * game's picture is drawn after the copy with the zoom of the painted places. */
+#define PHOTO_FROM 0x00000140u
+#define PHOTO_SIZE 0x00780120u
+static struct {
+    int battle, loaded;
+    int wide;        /* the renderer's picture is from a battle begun in this session ... */
+    uint32_t hash;   /* ... and this is the game's own, known once a savestate was made of it; 0 = not known */
+    int zoom;        /* the picture in use has no wide one */
+} g_photo;
+
+static uint32_t photo_hash(void) {
+    const uint16_t *vram = gpu_get_vram();
+    uint32_t h = 2166136261u;
+    if (!vram) return 0;
+    for (int y = 0; y < 120; y++)
+        for (int x = 320; x < 320 + VIEW_W; x++) h = (h ^ vram[y * 1024 + x]) * 16777619u;
+    return h ? h : 1;
+}
+
+static void on_state(int loaded) {
+    if (loaded) g_photo.loaded = 1;
+    else if (in_battle() && !g_photo.zoom) g_photo.hash = photo_hash();
+}
+
+static void photo_frame(void) {
+    const int battle = in_battle();
+    if (g_photo.loaded) g_photo.zoom = battle && !(g_photo.wide && g_photo.hash && g_photo.hash == photo_hash());
+    else if (battle && !g_photo.battle) { g_photo.wide = 1; g_photo.hash = 0; g_photo.zoom = 0; }
+    g_photo.loaded = 0;
+    g_photo.battle = battle;
+}
+
+/* After the node `after`: a black view (the picture's black is see-through), and the picture in three pieces. */
+static void photo_add(uint32_t after) {
+    const uint32_t p = psx_read_word(PACKET_3D), link = psx_read_word(after);
+    uint32_t a = p + 4;
+    if (p < 0x80010000u || p >= 0x801FF000u || (p & 3u)) return;
+    mark(a & 0x1FFFFCu, ZOOM);
+    psx_write_word(a, 0x60000000u);
+    psx_write_word(a + 4, xy(-VIEW_W / 2, -64));
+    psx_write_word(a + 8, 120u << 16 | VIEW_W);
+    a += 12;
+    for (int i = 0; i < 3; i++, a += 36) {
+        static const uint32_t page[3] = {0x105, 0x105, 0x108}, u[3] = {0, 96, 0};
+        const int x = -VIEW_W / 2 + 96 * i;
+        mark(a & 0x1FFFFCu, ZOOM);
+        psx_write_word(a, 0x2D808080u);
+        for (int v = 0; v < 4; v++) {
+            psx_write_word(a + 4 + 8 * (uint32_t)v, xy(x + (v & 1) * 96, -64 + (v >> 1) * 120));
+            psx_write_word(a + 8 + 8 * (uint32_t)v,
+                           (v == 1 ? page[i] << 16 : 0) | (uint32_t)(v >> 1) * 120u << 8 | (u[i] + (uint32_t)(v & 1) * 96u));
+        }
+    }
+    psx_write_word(p, (a - p - 4) / 4 << 24 | (link & 0xFFFFFFu));
+    psx_write_word(after, (link & 0xFF000000u) | (p & 0xFFFFFFu));
+    psx_write_word(PACKET_3D, a);
+}
+
 /* Called with the first node of every drawing list, before it is sent. frame_list: the interface's, else the 3D one. */
 void taizo_widescreen_list(uint32_t ot, int frame_list) {
     if (!psx_wide_prim_hook) return;
@@ -514,6 +577,7 @@ void taizo_widescreen_list(uint32_t ot, int frame_list) {
     g_city = frame_list && psx_read_word(GAME_MODE) == 2;
     g_popups = 0;
     g_box.layer = 0x7FFFFFFF;
+    photo_frame();
     for (int k = 0; k < 20000; k++) {
         const uint32_t head = psx_read_word(0x80000000u | a);
         const int len = (int)(head >> 24);
@@ -522,6 +586,9 @@ void taizo_widescreen_list(uint32_t ot, int frame_list) {
             a = psx_read_word(0x80000000u | a) & 0x1FFFFCu;
             continue;
         }
+        if (g_photo.zoom && !frame_list && len == 5 && psx_read_word(0x80000000u | (a + 8)) == 0x80000000u &&
+            psx_read_word(0x80000000u | (a + 12)) == PHOTO_FROM && psx_read_word(0x80000000u | (a + 20)) == PHOTO_SIZE)
+            photo_add(0x80000000u | a);   /* the rest of the list goes on from head, past it */
         for (int i = 1; i <= len;) {
             const uint32_t c = psx_read_word(0x80000000u | (a + 4u * (uint32_t)i)), op = c >> 24;
             const int n = command_words(op);
@@ -611,6 +678,7 @@ __attribute__((constructor)) static void taizo_widescreen_register(void) {
     const char *on = getenv("TAIZO_WIDE");
     if (!on || strcmp(on, "1") != 0) return;
     psx_wide_prim_hook = on_prim;
+    psx_state_done_hook = on_state;
     mod_register_frame_hook(on_vblank);
     func_override_add("taizo.wide.hud", HUD_DRAW, on_hud, 0);
     func_override_add("taizo.wide.dialog", DIALOG_DRAW, on_dialog, 0);

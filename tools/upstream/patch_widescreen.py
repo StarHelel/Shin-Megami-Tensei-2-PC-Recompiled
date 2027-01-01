@@ -7,7 +7,8 @@ Also: with the hook set, a draw area that starts inside the frame (the game's 3D
 surface. A picture of the view that the game keeps elsewhere in VRAM and draws back every frame (battles) is also kept
 as wide as shown (gr_wide_snapshot, OpenGL here and Direct3D 12 in port/Taizo/src/d3d12), and
 gr_wide_rows moves rows of it, for the areas where the game copies the view onto itself line by line (T102). And psx_state_layout_hook (NULL = no change) lets the title accept savestates of an earlier build: the runtime
-hashes gpu.c into every savestate, and this patch changes gpu.c without changing the console's state. Idempotent; stops if an anchor moved (Constitution art. VI).
+hashes gpu.c into every savestate, and this patch changes gpu.c without changing the console's state.
+psx_state_done_hook (T105) tells it that a savestate was made or loaded. Idempotent; stops if an anchor moved (Constitution art. VI).
 
     python patch_widescreen.py <psxrecomp dir>
 """
@@ -19,6 +20,7 @@ STATE = "runtime/src/boot_state.c"
 HEADER = "runtime/include/gpu_render.h"
 FACADE = "runtime/src/gpu_render.c"
 GL = "runtime/src/gpu_gl_renderer.c"
+MAIN = "runtime/src/main.cpp"
 GPU_EDITS = [
     ("static void gp0_dispatch_command(uint8_t opcode);\n\nstatic void gp0_execute_command(void) {\n",
      "static void gp0_dispatch_command(uint8_t opcode);\n\n"
@@ -279,9 +281,21 @@ STATE_EDITS = [
 ]
 
 
+MAIN_EDITS = [
+    ("extern \"C\" void psx_frontend_on_savestate_notify(int is_load, int slot, int ok) {\n",
+     "/* [TAIZO] T105: told after a savestate was made (0) or loaded (1); NULL = nobody */\n"
+     "extern \"C\" { void (*psx_state_done_hook)(int loaded) = nullptr; }\n\n"
+     "extern \"C\" void psx_frontend_on_savestate_notify(int is_load, int slot, int ok) {\n"
+     "    if (!is_load && ok && psx_state_done_hook) psx_state_done_hook(0);\n"),
+    ("extern \"C\" void psx_frontend_on_savestate_loaded(void) {\n",
+     "extern \"C\" void psx_frontend_on_savestate_loaded(void) {\n"
+     "    if (psx_state_done_hook) psx_state_done_hook(1);   /* [TAIZO] T105 */\n"),
+]
+
+
 FILES = ((GPU, GPU_EDITS, "psx_wide_prim_hook"), (STATE, STATE_EDITS, "psx_state_layout_hook"),
          (HEADER, HEADER_EDITS, "gr_wide_snapshot"), (FACADE, FACADE_EDITS, "gr_wide_snapshot"),
-         (GL, GL_EDITS, "glb_wide_snapshot"))
+         (GL, GL_EDITS, "glb_wide_snapshot"), (MAIN, MAIN_EDITS, "psx_state_done_hook"))
 
 
 def patch(s, edits=GPU_EDITS, done="psx_wide_prim_hook"):
