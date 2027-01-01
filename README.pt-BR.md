@@ -28,7 +28,7 @@ DLSS: **o instalador confere e baixa** o que faltar; a aba **Instalação** do l
 
 ## Como instalar
 
-1. Extraia o pacote numa pasta de caminho curto e sem acentos (ex.: `C:\Jogos\SMT2_pc`).
+1. Baixe o `SMT2_pc.zip` na [página de Releases](../../releases) e extraia numa pasta de caminho curto e sem acentos (ex.: `C:\Jogos\SMT2_pc`).
 2. Deixe o `.cue`/`.bin` e o patch `.xdelta` juntos (o patch também pode ficar numa pasta `translation` ou
    `translation+enhancements` ao lado do disco).
 3. Abra o **`SMT2.exe`** → aba **Instalação** → **Procurar...** → escolha o `.cue` ou o `.bin` → **Instalar**.

@@ -30,3 +30,4 @@ __pycache__/
 /port/Taizo/.gitmodules
 /*.log
 /SMT2Skills.CT
+/port/Taizo/toolchain/

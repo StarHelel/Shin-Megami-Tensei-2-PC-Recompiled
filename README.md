@@ -29,7 +29,7 @@ checks for and downloads** whatever is missing; the launcher's **Install** tab s
 
 ## How to install
 
-1. Extract the package to a folder with a short path and no accented characters (e.g. `C:\Games\SMT2_pc`).
+1. Download `SMT2_pc.zip` from the [Releases page](../../releases) and extract it to a folder with a short path and no accented characters (e.g. `C:\Games\SMT2_pc`).
 2. Put the `.cue`/`.bin` and the `.xdelta` patch together (the patch may also be in a `translation` or
    `translation+enhancements` folder next to the disc).
 3. Open **`SMT2.exe`** → **Install** tab → **Browse...** → select the `.cue` or `.bin` → **Install**.
