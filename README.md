@@ -7,6 +7,9 @@ game's MIPS code is turned into C and compiled as a native Windows program on to
 [PSXRecomp](https://github.com/RetroPortingToolKit/psxrecomp). Built on the same base as Kongo, our
 *Shin Megami Tensei* (PS1) port.
 
+**Status: playable from start to finish.** The game was completed on this port in January 2027. Optional areas and the
+other story routes may still hold bugs.
+
 The text is switched to **English** automatically during installation, with the fan translation
 [v0.2.3 by Roman215](https://github.com/Roman215/smt2-psx-translation) and its **enhancements turned on**: the Demon
 Compendium at the Cathedral of Shadows, an overhead-map marker that turns by alignment, and ○ filling the current text box.
