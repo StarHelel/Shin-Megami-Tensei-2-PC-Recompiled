@@ -19,6 +19,8 @@
  * +0x10/+0x12 HP and maximum. Their status icons are drawn
  * by 0x8002B9D4 from 0x801CD3A0 (0x1C bytes each: +4 y, +0x10 = 1 while dying); the
  * bars are added right after it, under the same conditions, so they come and go with the icons.
+ * The game puts a group's icons side by side over its one picture; here each goes over its own enemy, and the frame
+ * around a group's icons spans them (T104). Only what is drawn moves: the game's table keeps its places.
  *
  * The bars go to the lowest layer of the interface's ordering table: over the pictures, under every menu and message.
  * Host state is only what was measured of a picture's pixels; the guest gets no lasting change (savestate safe).
@@ -41,6 +43,13 @@ const uint16_t *gpu_get_vram(void);
 #define SPRITE_3D_LAYER  0x80020E14u  /* (attribute, x, y, w, [10] h, tpage, u, v, clut x, clut y, ...), origin 160,80 */
 #define SPRITE_UI_LAYER  0x8001F610u  /* (x, y, u, v, [10] w, h, r, g, b, tpage, clut, OT) */
 #define ICONS_DRAW       0x8002B9D4u
+#define ICON_DRAW        0x8001F334u  /* (x, y, ...): the interface's sprites; 0x8002BDFC draws an icon, its enemy in s3 */
+#define ICON_DRAW_RA     0x8002BE04u
+#define FRAME_DRAW       0x80046DBCu  /* (frame): a box around a group's icons, its rectangle (x, y, w, h) at *(frame + 4) */
+#define FRAME_DRAW_RA_1  0x8002BB38u  /* ... of the first group, id at 0x801FC68C */
+#define FRAME_DRAW_RA_2  0x8002BB74u  /* ... of the second, id at 0x801FC690 */
+#define GROUP_ID_1       0x801FC68Cu
+#define GROUP_ID_2       0x801FC690u
 #define PICTURES         0x800F9DB4u  /* pointers to the picture objects, 0-terminated */
 #define RECORDS          0x801FC8A8u
 #define ICONS            0x801CD3A0u
@@ -214,11 +223,10 @@ static void layout_get(Layout *L) {
     }
 }
 
-/* How far slot's copy stands from where the game draws its picture. One group: spread around the game's own place.
- * Several: the row is centred on the view. */
+/* How far slot's copy stands from where the game draws its picture: the row is centred on the view. One group as well:
+ * it may be what is left of two, its picture still on its side, and a row around it went past the view (T104). */
 static int slot_dx(const Layout *L, int g, int slot) {
     const int off = copy_offset(slot, L->n, L->spacing);
-    if (L->groups == 1) return off;
     const Shape *s = &g_shape[L->shape[g]];
     return VIEW_LEFT + VIEW_W / 2 + off - (s16(L->pic[g] + 0x1E) + (s->known ? s->centre : 64));
 }
@@ -331,8 +339,61 @@ static void draw_bar(int cx, int by, int bw, int hp, int maxhp) {
     psx_write_word(ot, (head & 0xFF000000u) | (p & 0xFFFFFFu));
 }
 
-static int on_icons(CPUState *cpu) {
+/* Middle of enemy e's picture on the screen; 0 = not known yet. */
+static int enemy_centre(const Layout *L, int e, int *cx) {
+    const int slot = L->slot_of[e], g = L->group_of[e];
+    if (slot < 0 || !L->pic[g] || !g_shape[L->shape[g]].known) return 0;
+    *cx = s16(L->pic[g] + 0x1E) + g_shape[L->shape[g]].centre + (L->n > 1 ? slot_dx(L, g, slot) : 0);
+    return 1;
+}
+
+/* Where each icon goes this frame. A picture can be hidden for a moment: its icons wait where they were. */
+static struct { int on, known[MAX_ENEMIES], id[MAX_ENEMIES], x[MAX_ENEMIES]; } g_icon;
+
+static void icons_place(void) {
+    Layout L;
+    layout_get(&L);
+    for (int e = 0; e < MAX_ENEMIES; e++) {
+        int cx;
+        if (L.slot_of[e] < 0) { g_icon.known[e] = 0; continue; }
+        const int id = L.id[L.group_of[e]];
+        if (enemy_centre(&L, e, &cx)) { g_icon.known[e] = 1; g_icon.id[e] = id; g_icon.x[e] = cx - 8; }
+        else if (g_icon.id[e] != id) g_icon.known[e] = 0;
+    }
+}
+
+static int on_icon(CPUState *cpu) {
+    const uint32_t e = cpu->gpr[19];
+    if (g_icon.on && cpu->gpr[31] == ICON_DRAW_RA && e < MAX_ENEMIES && g_icon.known[e])
+        cpu->gpr[4] = (uint32_t)g_icon.x[e];
+    return 0;
+}
+
+static int on_icon_frame(CPUState *cpu) {
+    const uint32_t ra = cpu->gpr[31], rect = psx_read_word(cpu->gpr[4] + 4);
+    if (!g_icon.on || (ra != FRAME_DRAW_RA_1 && ra != FRAME_DRAW_RA_2) || !is_ram(rect)) return 0;
+    const int id = psx_read_half(ra == FRAME_DRAW_RA_1 ? GROUP_ID_1 : GROUP_ID_2);
+    int lo = 1 << 20, hi = -lo;
+    for (int e = 0; e < MAX_ENEMIES; e++) {
+        if (!g_icon.known[e] || g_icon.id[e] != id) continue;
+        if (g_icon.x[e] < lo) lo = g_icon.x[e];
+        if (g_icon.x[e] > hi) hi = g_icon.x[e];
+    }
+    if (lo > hi) return 0;
+    const uint16_t x = psx_read_half(rect), w = psx_read_half(rect + 4);
+    psx_write_half(rect, (uint16_t)(lo - 4));
+    psx_write_half(rect + 4, (uint16_t)(hi - lo + 24));
     func_override_call_original(cpu);
+    psx_write_half(rect, x);
+    psx_write_half(rect + 4, w);
+    return 1;
+}
+
+static int on_icons(CPUState *cpu) {
+    g_icon.on = in_battle();
+    if (g_icon.on) icons_place();
+    func_override_call_original(cpu);
+    g_icon.on = 0;
     g_frame++;
     if (!in_battle() || !psx_read_half(ICONS_SHOWN)) return 1;
     Layout L;
@@ -341,15 +402,15 @@ static int on_icons(CPUState *cpu) {
     int bw = BAR_W;  /* from 4 or so enemies on, as narrow as the space between neighbours */
     if (L.n > 1 && L.spacing - 4 < bw) bw = L.spacing - 4 < BAR_W_MIN ? BAR_W_MIN : L.spacing - 4;
     for (int e = 0; e < MAX_ENEMIES; e++) {
-        const int slot = L.slot_of[e], g = L.group_of[e];
+        const int g = L.group_of[e];
         const uint32_t ic = ICONS + (uint32_t)e * 0x1Cu;
-        if (slot < 0 || !L.pic[g] || psx_read_half(ic + 0x10) == 1) continue;
+        if (g < 0 || !L.pic[g] || psx_read_half(ic + 0x10) == 1) continue;
         if (L.id[g] >= FIRST_BOSS) continue;  /* it glows instead */
         const int iy = (int)psx_read_word(ic + 4);
         if (iy <= 0 || iy > 17) continue;  /* the icon has not settled yet */
         const Shape *s = &g_shape[L.shape[g]];
-        if (!s->known) continue;
-        const int cx = s16(L.pic[g] + 0x1E) + s->centre + (L.n > 1 ? slot_dx(&L, g, slot) : 0);
+        int cx;
+        if (!enemy_centre(&L, e, &cx)) continue;
         int by = s16(L.pic[g] + 0x20) + s->top - 10;
         if (by - 9 < ICON_BOTTOM + 1) by = ICON_BOTTOM + 10;  /* never over the status icons */
         const uint32_t r = RECORDS + (uint32_t)(FIRST_ENEMY + e) * 0x70u;
@@ -363,4 +424,6 @@ __attribute__((constructor)) static void taizo_battle_ui_register(void) {
     func_override_add("taizo.battle.sprite_3d", SPRITE_3D_LAYER, on_sprite_3d, 0);
     func_override_add("taizo.battle.sprite_ui", SPRITE_UI_LAYER, on_sprite_ui, 0);
     func_override_add("taizo.battle.hp_bars", ICONS_DRAW, on_icons, 0);
+    func_override_add("taizo.battle.icon", ICON_DRAW, on_icon, 0);
+    func_override_add("taizo.battle.icon_frame", FRAME_DRAW, on_icon_frame, 0);
 }
